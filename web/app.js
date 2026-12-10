@@ -63,9 +63,9 @@
     if (ios) return installEl.replaceChildren(
       h("button", { class: "btn primary", type: "button", onclick: () => { showIosHelp = !showIosHelp; updateInstall(); } },
         "📲 Installer sur l'écran d'accueil"),
-      showIosHelp && h("div", { class: "web-install-help" },
+      showIosHelp ? h("div", { class: "web-install-help" },
         "Dans Safari, touchez le bouton Partager ", h("b", {}, "(carré avec une flèche)"),
-        ", puis « ", h("b", {}, "Sur l'écran d'accueil"), " » et « Ajouter ». L'icône Classique s'ouvre ensuite en plein écran, comme une appli."));
+        ", puis « ", h("b", {}, "Sur l'écran d'accueil"), " » et « Ajouter ». L'icône Classique s'ouvre ensuite en plein écran, comme une appli.") : "");
     installEl.replaceChildren();
   }
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; updateInstall(); });

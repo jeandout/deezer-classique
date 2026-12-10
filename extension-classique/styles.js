@@ -104,7 +104,7 @@ select option { background: var(--bg); color: var(--fg); }
 .w-host, .w-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .w-scroll { flex: 1; overflow-y: auto; padding: 4px 24px 32px; display: flex; flex-direction: column; gap: 14px; }
 .w-scroll h2, .w-workhead h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
-.w-big { height: 52px !important; font-size: 18px !important; padding: 0 22px !important; }
+.w-big { flex: none; height: 52px !important; font-size: 18px !important; padding: 0 22px !important; }
 .w-composers { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .w-composer { display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; color: var(--fg);
   padding: 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
@@ -219,8 +219,6 @@ select option { background: var(--bg); color: var(--fg); }
 .w-facets-head, .w-filter-btn { display: none; }
 /* Coque : recherche en haut, page au milieu, barre de menu fixe en bas */
 .w-shell, .w-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.w-topbar { flex: none; padding: 4px 24px 10px; }
-.w-search { width: 100%; box-sizing: border-box; height: 44px !important; font-size: 16px !important; padding: 0 18px !important; }
 .w-nav { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--bg); }
 .w-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; border: 0; background: none;
   color: var(--mut); font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -229,7 +227,7 @@ select option { background: var(--bg); color: var(--fg); }
 .w-tab.on { color: var(--acc); }
 /* Écran étroit (téléphone, fenêtre réduite) : filtres dans un panneau glissant */
 @media (max-width: 760px) {
-  .w-scroll, .w-workhead, .w-topbar { padding-left: 16px; padding-right: 16px; }
+  .w-scroll, .w-workhead { padding-left: 16px; padding-right: 16px; }
   .w-scroll h2, .w-workhead h2 { font-size: 21px; }
   /* Toute la vue défile : l'en-tête de l'œuvre disparaît en faisant glisser. */
   .w-root { overflow-y: auto; -webkit-overflow-scrolling: touch; }
