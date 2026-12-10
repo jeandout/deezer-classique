@@ -45,7 +45,35 @@
     call("setPrefs", { prefs: { [k]: v } }).catch(() => {});
   }
 
+  // --- Installation sur l'écran d'accueil --------------------------------------
+  // Android / Chrome : le navigateur propose l'installation (beforeinstallprompt).
+  // iPhone / iPad : pas d'invite, on explique la manipulation dans Safari.
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // L'accueil est construit une seule fois : ce bloc se met à jour lui-même.
+  let installPrompt = null, showIosHelp = false;
+  const installEl = h("div", { class: "web-install" });
+  function updateInstall() {
+    if (standalone) return installEl.replaceChildren();
+    if (installPrompt) return installEl.replaceChildren(
+      h("button", { class: "btn primary", type: "button", onclick: async () => {
+        const p = installPrompt; installPrompt = null;
+        p.prompt(); await p.userChoice.catch(() => {}); updateInstall();
+      } }, "📲 Installer l'application"));
+    if (ios) return installEl.replaceChildren(
+      h("button", { class: "btn primary", type: "button", onclick: () => { showIosHelp = !showIosHelp; updateInstall(); } },
+        "📲 Installer sur l'écran d'accueil"),
+      showIosHelp && h("div", { class: "web-install-help" },
+        "Dans Safari, touchez le bouton Partager ", h("b", {}, "(carré avec une flèche)"),
+        ", puis « ", h("b", {}, "Sur l'écran d'accueil"), " » et « Ajouter ». L'icône Classique s'ouvre ensuite en plein écran, comme une appli."));
+    installEl.replaceChildren();
+  }
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; updateInstall(); });
+  addEventListener("appinstalled", () => { installPrompt = null; updateInstall(); });
+  updateInstall();
+
   const homeFooter = () => h("div", { class: "pref small muted web-pref" },
+    installEl,
     "Ouvrir les albums dans ",
     h("span", { class: "select" }, h("select", { onchange: (e) => { setPref("open", e.target.value); location.reload(); } },
       h("option", { value: "app", selected: useApp() }, "l'appli Deezer"),
@@ -84,5 +112,21 @@
   });
 
   // Installation hors ligne de l'interface (le cache des recherches est dans IndexedDB).
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // L'application installée reste ouverte en arrière-plan sans être rechargée :
+  // à chaque retour au premier plan on vérifie s'il existe une nouvelle version,
+  // et si oui on recharge la page pour l'afficher.
+  if ("serviceWorker" in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloading) return; // première installation : rien à recharger
+      reloading = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
+    }).catch(() => {});
+  }
 })();
