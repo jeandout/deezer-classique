@@ -593,37 +593,26 @@ window.__dzWorks = function createWorks(ctx) {
   // --- Rendu ------------------------------------------------------------------
   // Chaque vue est construite une fois, puis mise à jour sur place (patch) :
   // les listes ne sont pas reconstruites et le défilement n'est jamais touché.
-  // Coque commune à toutes les pages : barre de recherche en haut, barre de menu
-  // fixe en bas (œuvres, compositeurs, époques, labels). Construite une fois.
-  const TABS = [["home", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
+  // Coque commune à toutes les pages : barre de menu fixe en bas (accueil et
+  // recherche, œuvres par type, compositeurs, époques, labels). Construite une fois.
+  const TABS = [["home", "Accueil", "⌕"], ["works", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
   let shell = null;
   function buildShell() {
-    const input = h("input", { type: "search", class: "w-search", enterkeyhint: "search", "aria-label": "Rechercher",
-      placeholder: "Compositeur, œuvre, interprète, label…", value: S.q, oninput: (e) => onTopSearch(e.target.value) });
     const view = h("div", { class: "w-view" });
     const tabs = TABS.map(([id, label, icon]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
       h("span", { class: "w-tab-icon", "aria-hidden": "true" }, icon), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
-      h("div", { class: "w-topbar" }, input),
       view,
       h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
-    return { root, input, view, tabs };
+    return { root, view, tabs };
   }
   function patchShell() {
-    if (document.activeElement !== shell.input && shell.input.value !== S.q) shell.input.value = S.q;
     for (const t of shell.tabs) t.classList.toggle("on", t.dataset.tab === S.tab);
   }
   function openTab(id) {
     if (S.view === id && S.tab === id) return;
     go(id, { tab: id });
     if (id === "composers") ensureComposers();
-  }
-  // Saisie dans la barre du haut : la page de résultats s'ouvre dès la première
-  // lettre ; effacer la recherche ramène à la page d'avant.
-  function onTopSearch(v) {
-    if (v.trim() && S.view !== "search") go("search");
-    else if (!v.trim() && S.view === "search") { S.q = ""; return goBack(); }
-    onSearchInput(v);
   }
 
   function render(el) {
@@ -638,15 +627,15 @@ window.__dzWorks = function createWorks(ctx) {
     const key = {
       work: () => `work:${S.work?.id}`, composer: () => `composer:${S.composer?.id}`, omni: () => `omni:${S.omni?.q}`,
       epoch: () => `epoch:${S.epoch?.id}`, artist: () => `artist:${S.artist?.info?.id}`, home: () => "home",
-      search: () => "search", composers: () => "composers", epochs: () => "epochs", labels: () => "labels",
+      works: () => "works", composers: () => "composers", epochs: () => "epochs", labels: () => "labels",
       album: () => `album:${S.albumView?.id}`, browse: () => `browse:${S.browse?.id}`,
       label: () => `label:${(S.labelView?.ids || []).join(",")}|${(S.labelView?.off || []).map((o) => o.id).join(",")}|${S.labelView?.infosLoaded}|${!!S.labelView?.candidates}`,
     }[S.view]();
     const views = {
-      home: [buildHome, patchHome], composer: [buildComposer, patchComposer], work: [buildWork, patchWork],
+      home: [buildAccueil, patchAccueil], works: [buildWorks, patchWorks], composer: [buildComposer, patchComposer], work: [buildWork, patchWork],
       omni: [buildOmni, patchOmni], epoch: [buildEpoch, patchEpoch], artist: [buildArtist, patchArtist],
       album: [buildAlbum, patchAlbum], label: [buildLabel, patchLabel], browse: [buildBrowse, patchBrowse],
-      search: [buildSearch, patchSearch], composers: [buildComposers, patchComposers], epochs: [buildEpochs, patchEpochs],
+      composers: [buildComposers, patchComposers], epochs: [buildEpochs, patchEpochs],
       labels: [buildLabels, () => {}],
     };
     if (key !== builtKey || !refs || !host.contains(refs.root)) {
@@ -668,7 +657,7 @@ window.__dzWorks = function createWorks(ctx) {
   }
 
   // Fil d'Ariane, précédé d'un bouton « ← » dès qu'il existe une page précédente.
-  const BACK_LABELS = { home: "Œuvres", search: "Recherche", composers: "Compositeurs", epochs: "Époques", labels: "Labels", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
+  const BACK_LABELS = { home: "Accueil", works: "Œuvres", composers: "Compositeurs", epochs: "Époques", labels: "Labels", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
     epoch: "Époque", artist: "Interprète", album: "Album", label: "Label" };
   function crumbs(...items) {
     return h("nav", { class: "w-crumbs" },
@@ -761,7 +750,7 @@ window.__dzWorks = function createWorks(ctx) {
     const btn = h("button", { class: "chip", onclick: () => {
       S.pick = pickWith(S.pick, row, v);
       ensureIndex();
-      patchHome(r);
+      patchWorks(r);
     } }, v, h("span", { class: "n" }));
     (r.pickChips || (r.pickChips = [])).push({ row, v, btn });
     return btn;
@@ -796,12 +785,12 @@ window.__dzWorks = function createWorks(ctx) {
       h("div", { class: "w-pickbar-sum" }, h("span", { class: "strong" }, pickLabel(p)),
         h("span", { class: "small" }, h("span", { class: "muted" }, INDEX ? `${total} œuvre${total > 1 ? "s" : ""}`
           : ip?.error ? `Catalogue indisponible : ${ip.error}` : `Préparation du catalogue… ${ip ? `${ip.done} / ${ip.total}` : ""}`),
-          " · ", h("button", { class: "link small", onclick: () => { S.pick = { ...PICK_NONE }; patchHome(r); } }, "effacer"))),
+          " · ", h("button", { class: "link small", onclick: () => { S.pick = { ...PICK_NONE }; patchWorks(r); } }, "effacer"))),
       h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres →"));
   }
 
   // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue.
-  function buildHome(r) {
+  function buildWorks(r) {
     r.pickBar = h("div", { class: "w-pickbar", hidden: true });
     const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
@@ -814,18 +803,32 @@ window.__dzWorks = function createWorks(ctx) {
         row("Formation", FORMATIONS.map((f) => pickChip(r, "formation", f))),
         row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
         row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
-      r.pickBar,
+      r.pickBar));
+  }
+  function patchWorks(r) { patchPick(r); }
+
+  // Onglet « Accueil » : recherche unique (compositeurs, œuvres, interprètes,
+  // labels) ; sans recherche, les compositeurs les plus écoutés.
+  function buildAccueil(r) {
+    ensureComposers();
+    r.results = h("div", { class: "w-sections" });
+    r.popular = h("div", { class: "w-composers" });
+    r.idle = h("div", {}, h("h3", {}, "Compositeurs les plus écoutés"), r.popular);
+    r.root.append(h("div", { class: "w-scroll" },
+      h("h2", {}, "Rechercher"),
+      h("input", { type: "search", class: "w-big", enterkeyhint: "search", "aria-label": "Rechercher",
+        placeholder: "Compositeur, œuvre, interprète, label…",
+        value: S.q, oninput: (e) => { onSearchInput(e.target.value); patchAccueil(r); } }),
+      r.results, r.idle,
       // Réglages propres à l'extension ou à l'application web.
       ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
         h("input", { type: "checkbox", checked: ctx.prefs().inApp !== false, onchange: (e) => ctx.setPref("inApp", e.target.checked) }),
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
   }
-  function patchHome(r) { patchPick(r); }
-
-  // Résultats de la barre de recherche (compositeurs, œuvres, interprètes, labels).
-  function buildSearch(r) {
-    r.results = h("div", { class: "w-sections" });
-    r.root.append(h("div", { class: "w-scroll" }, r.results));
+  function patchAccueil(r) {
+    patchSearch(r);
+    r.idle.hidden = Array.isArray(S.results) || S.searching;
+    if (r.popular.childElementCount !== (S.popular || []).length) r.popular.replaceChildren(...(S.popular || []).map(composerCard));
   }
 
   // Onglet « Compositeurs » : les plus connus, puis tous ceux d'Open Opus.
@@ -959,7 +962,6 @@ window.__dzWorks = function createWorks(ctx) {
           h("span", { class: "tag" }, "Label"))))) : "",
       S.searching ? h("div", { class: "muted small" }, "Recherche…") : "",
       searching && !S.searching && !S.results.length && !S.workHits?.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
-      !searching && !S.searching ? h("div", { class: "muted" }, "Tapez au moins 3 lettres.") : "",
     ].flat());
   }
 
