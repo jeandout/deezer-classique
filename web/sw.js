@@ -12,10 +12,12 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 // Interface : réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
+// « no-cache » : le navigateur revérifie chaque fichier auprès du serveur au lieu
+// de resservir sa copie HTTP (GitHub Pages la garde 10 minutes après une mise à jour).
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request)
+  e.respondWith(fetch(e.request.url, { cache: "no-cache" })
     .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return res; })
     .catch(() => caches.match(e.request)));
 });
