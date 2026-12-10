@@ -20,13 +20,13 @@
     body { -webkit-text-size-adjust: 100%; }
     .panel.web { position: fixed; inset: 0; width: auto; display: flex; border: 0; box-shadow: none;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-    .panel.web .head { padding-top: 12px; }
-    .brand { font-weight: 800; }
-    .web-pref { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-    .web-about { flex-basis: 100%; margin-top: 8px; }
+    .panel.web .head { padding-top: var(--sp-md); }
+    .brand { font-weight: var(--fw-black); }
+    .web-pref { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); margin-top: var(--sp-lg); }
+    .web-about { flex-basis: 100%; margin-top: var(--sp-sm); }
     .web-install { flex-basis: 100%; }
-    .web-install:not(:empty) { margin-bottom: 8px; }
-    .web-install-help { margin-top: 8px; line-height: 1.5; }
+    .web-install:not(:empty) { margin-bottom: var(--sp-sm); }
+    .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; }
   </style>
 </head>
 <body>

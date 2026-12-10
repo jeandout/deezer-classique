@@ -41,7 +41,7 @@ window.__dzWorks = function createWorks(ctx) {
 
   // --- État -------------------------------------------------------------------
   const S = {
-    view: "home",                // home | search | composers | epochs | labels | composer | work | omni | epoch | artist | album | label | browse
+    view: "home",                // home (œuvres) | search | composers | epochs | labels | composer | work | omni | epoch | artist | album | label | browse
     tab: "home",                 // onglet actif de la barre du bas : home (œuvres) | composers | epochs | labels
     q: "", results: null, searching: false, popular: null,
     workHits: null, artistHits: null,           // recherche unique : œuvres et interprètes
@@ -593,26 +593,38 @@ window.__dzWorks = function createWorks(ctx) {
   // --- Rendu ------------------------------------------------------------------
   // Chaque vue est construite une fois, puis mise à jour sur place (patch) :
   // les listes ne sont pas reconstruites et le défilement n'est jamais touché.
-  // Coque commune à toutes les pages : barre de menu fixe en bas (accueil et
-  // recherche, œuvres par type, compositeurs, époques, labels). Construite une fois.
-  const TABS = [["home", "Accueil", "⌕"], ["works", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
+  // Coque commune à toutes les pages, construite une fois : la page au milieu,
+  // puis en bas la barre de recherche et la barre de menu (œuvres, compositeurs,
+  // époques, labels), toujours visibles.
+  const TABS = [["home", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
   let shell = null;
   function buildShell() {
+    const input = h("input", { type: "search", class: "w-search", enterkeyhint: "search", "aria-label": "Rechercher",
+      placeholder: "Compositeur, œuvre, interprète, label…", value: S.q, oninput: (e) => onBarSearch(e.target.value) });
     const view = h("div", { class: "w-view" });
     const tabs = TABS.map(([id, label, icon]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
       h("span", { class: "w-tab-icon", "aria-hidden": "true" }, icon), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
+      h("div", { class: "w-searchbar", role: "search" }, input),
       h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
-    return { root, view, tabs };
+    return { root, input, view, tabs };
   }
   function patchShell() {
+    if (document.activeElement !== shell.input && shell.input.value !== S.q) shell.input.value = S.q;
     for (const t of shell.tabs) t.classList.toggle("on", t.dataset.tab === S.tab);
   }
   function openTab(id) {
     if (S.view === id && S.tab === id) return;
     go(id, { tab: id });
     if (id === "composers") ensureComposers();
+  }
+  // Saisie dans la barre de recherche : la page de résultats s'ouvre dès la
+  // première lettre ; effacer la recherche ramène à la page d'avant.
+  function onBarSearch(v) {
+    if (v.trim() && S.view !== "search") go("search");
+    else if (!v.trim() && S.view === "search") { S.q = ""; S.results = null; return goBack(); }
+    onSearchInput(v);
   }
 
   function render(el) {
@@ -627,12 +639,12 @@ window.__dzWorks = function createWorks(ctx) {
     const key = {
       work: () => `work:${S.work?.id}`, composer: () => `composer:${S.composer?.id}`, omni: () => `omni:${S.omni?.q}`,
       epoch: () => `epoch:${S.epoch?.id}`, artist: () => `artist:${S.artist?.info?.id}`, home: () => "home",
-      works: () => "works", composers: () => "composers", epochs: () => "epochs", labels: () => "labels",
+      search: () => "search", composers: () => "composers", epochs: () => "epochs", labels: () => "labels",
       album: () => `album:${S.albumView?.id}`, browse: () => `browse:${S.browse?.id}`,
       label: () => `label:${(S.labelView?.ids || []).join(",")}|${(S.labelView?.off || []).map((o) => o.id).join(",")}|${S.labelView?.infosLoaded}|${!!S.labelView?.candidates}`,
     }[S.view]();
     const views = {
-      home: [buildAccueil, patchAccueil], works: [buildWorks, patchWorks], composer: [buildComposer, patchComposer], work: [buildWork, patchWork],
+      home: [buildWorks, patchWorks], search: [buildSearch, patchSearch], composer: [buildComposer, patchComposer], work: [buildWork, patchWork],
       omni: [buildOmni, patchOmni], epoch: [buildEpoch, patchEpoch], artist: [buildArtist, patchArtist],
       album: [buildAlbum, patchAlbum], label: [buildLabel, patchLabel], browse: [buildBrowse, patchBrowse],
       composers: [buildComposers, patchComposers], epochs: [buildEpochs, patchEpochs],
@@ -657,7 +669,7 @@ window.__dzWorks = function createWorks(ctx) {
   }
 
   // Fil d'Ariane, précédé d'un bouton « ← » dès qu'il existe une page précédente.
-  const BACK_LABELS = { home: "Accueil", works: "Œuvres", composers: "Compositeurs", epochs: "Époques", labels: "Labels", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
+  const BACK_LABELS = { home: "Œuvres", search: "Recherche", composers: "Compositeurs", epochs: "Époques", labels: "Labels", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
     epoch: "Époque", artist: "Interprète", album: "Album", label: "Label" };
   function crumbs(...items) {
     return h("nav", { class: "w-crumbs" },
@@ -803,32 +815,18 @@ window.__dzWorks = function createWorks(ctx) {
         row("Formation", FORMATIONS.map((f) => pickChip(r, "formation", f))),
         row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
         row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
-      r.pickBar));
-  }
-  function patchWorks(r) { patchPick(r); }
-
-  // Onglet « Accueil » : recherche unique (compositeurs, œuvres, interprètes,
-  // labels) ; sans recherche, les compositeurs les plus écoutés.
-  function buildAccueil(r) {
-    ensureComposers();
-    r.results = h("div", { class: "w-sections" });
-    r.popular = h("div", { class: "w-composers" });
-    r.idle = h("div", {}, h("h3", {}, "Compositeurs les plus écoutés"), r.popular);
-    r.root.append(h("div", { class: "w-scroll" },
-      h("h2", {}, "Rechercher"),
-      h("input", { type: "search", class: "w-big", enterkeyhint: "search", "aria-label": "Rechercher",
-        placeholder: "Compositeur, œuvre, interprète, label…",
-        value: S.q, oninput: (e) => { onSearchInput(e.target.value); patchAccueil(r); } }),
-      r.results, r.idle,
-      // Réglages propres à l'extension ou à l'application web.
+      r.pickBar,
+      // Réglages propres à l'extension ou à l'application web (dont l'installation).
       ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
         h("input", { type: "checkbox", checked: ctx.prefs().inApp !== false, onchange: (e) => ctx.setPref("inApp", e.target.checked) }),
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
   }
-  function patchAccueil(r) {
-    patchSearch(r);
-    r.idle.hidden = Array.isArray(S.results) || S.searching;
-    if (r.popular.childElementCount !== (S.popular || []).length) r.popular.replaceChildren(...(S.popular || []).map(composerCard));
+  function patchWorks(r) { patchPick(r); }
+
+  // Résultats de la barre de recherche (compositeurs, œuvres, interprètes, labels).
+  function buildSearch(r) {
+    r.results = h("div", { class: "w-sections" });
+    r.root.append(h("div", { class: "w-scroll" }, h("h2", {}, "Recherche"), r.results));
   }
 
   // Onglet « Compositeurs » : les plus connus, puis tous ceux d'Open Opus.
@@ -962,6 +960,7 @@ window.__dzWorks = function createWorks(ctx) {
           h("span", { class: "tag" }, "Label"))))) : "",
       S.searching ? h("div", { class: "muted small" }, "Recherche…") : "",
       searching && !S.searching && !S.results.length && !S.workHits?.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
+      !searching && !S.searching ? h("div", { class: "muted" }, "Tapez au moins 3 lettres.") : "",
     ].flat());
   }
 
@@ -985,7 +984,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.filterBtn = h("button", { class: "btn w-filter-btn", onclick: () => r.root.classList.add("show-filters") }, "Filtres");
     r.root.append(
       h("div", { class: "w-workhead" },
-        crumbs({ label: "Accueil", onclick: goHome }, { label: o.label }),
+        crumbs({ label: "Œuvres", onclick: goHome }, { label: o.label }),
         h("h2", {}, o.label), r.status),
       h("div", { class: "w-cols" },
         h("aside", { class: "w-facets" },
@@ -1058,7 +1057,7 @@ window.__dzWorks = function createWorks(ctx) {
   function buildEpoch(r) {
     r.list = h("div", { class: "w-composers" });
     r.root.append(h("div", { class: "w-scroll" },
-      crumbs({ label: "Accueil", onclick: goHome }, { label: S.epoch.label }),
+      crumbs({ label: "Œuvres", onclick: goHome }, { label: S.epoch.label }),
       h("h2", {}, S.epoch.label), r.list));
   }
   function patchEpoch(r) {
@@ -1075,7 +1074,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.list = h("div", { class: "w-works" });
     r.count = h("span", { class: "muted small" });
     r.root.append(h("div", { class: "w-scroll" },
-      crumbs({ label: "Accueil", onclick: goHome }, { label: c.complete_name || c.name }),
+      crumbs({ label: "Œuvres", onclick: goHome }, { label: c.complete_name || c.name }),
       h("div", { class: "w-composer-head" },
         c.portrait ? h("img", { src: c.portrait, alt: "" }) : null,
         h("div", {}, h("h2", {}, c.complete_name || c.name),
@@ -1145,7 +1144,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.count = h("span", { class: "muted small" });
     r.root.append(
       h("div", { class: "w-workhead" },
-        crumbs({ label: "Accueil", onclick: goHome }, { label: c.complete_name || c.name, onclick: () => openComposer(c) }, { label: w.title }),
+        crumbs({ label: "Œuvres", onclick: goHome }, { label: c.complete_name || c.name, onclick: () => openComposer(c) }, { label: w.title }),
         h("h2", {}, w.title), r.movs = h("div", { class: "w-movs" }), r.status),
       h("div", { class: "w-cols" },
         facetsBox,
@@ -1334,7 +1333,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.filterBtn = h("button", { class: "btn w-filter-btn", onclick: () => r.root.classList.add("show-filters") }, "Filtres");
     r.root.append(
       h("div", { class: "w-workhead" },
-        crumbs({ label: "Accueil", onclick: goHome }, { label: A.info.name }), r.head, r.status),
+        crumbs({ label: "Œuvres", onclick: goHome }, { label: A.info.name }), r.head, r.status),
       h("div", { class: "w-cols" },
         h("aside", { class: "w-facets" },
           h("div", { class: "w-facets-head" }, h("span", { class: "strong" }, "Filtres"),
@@ -1562,7 +1561,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.filterBtn = h("button", { class: "btn w-filter-btn", onclick: () => r.root.classList.add("show-filters") }, "Filtres");
     r.root.append(
       h("div", { class: "w-workhead" },
-        crumbs({ label: "Accueil", onclick: goHome }, { label: "Label" }), r.title, r.chips, r.status),
+        crumbs({ label: "Œuvres", onclick: goHome }, { label: "Label" }), r.title, r.chips, r.status),
       h("div", { class: "w-cols" },
         h("aside", { class: "w-facets" },
           h("div", { class: "w-facets-head" }, h("span", { class: "strong" }, "Filtres"),
@@ -1801,7 +1800,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.active = h("div", { class: "chips" });
     r.filterBtn = h("button", { class: "btn w-filter-btn", onclick: () => r.root.classList.add("show-filters") }, "Filtres");
     r.root.append(
-      h("div", { class: "w-workhead" }, crumbs({ label: "Accueil", onclick: goHome }, { label: "Catalogue des œuvres" }), r.title, r.active, r.status),
+      h("div", { class: "w-workhead" }, crumbs({ label: "Œuvres", onclick: goHome }, { label: "Catalogue des œuvres" }), r.title, r.active, r.status),
       h("div", { class: "w-cols" },
         h("aside", { class: "w-facets" },
           h("div", { class: "w-facets-head" }, h("span", { class: "strong" }, "Filtres"),
