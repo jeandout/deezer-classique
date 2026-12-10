@@ -41,7 +41,8 @@ window.__dzWorks = function createWorks(ctx) {
 
   // --- État -------------------------------------------------------------------
   const S = {
-    view: "home",                // home | composer | work | omni | epoch | artist
+    view: "home",                // home | search | composers | epochs | labels | composer | work | omni | epoch | artist | album | label | browse
+    tab: "home",                 // onglet actif de la barre du bas : home (œuvres) | composers | epochs | labels
     q: "", results: null, searching: false, popular: null,
     workHits: null, artistHits: null,           // recherche unique : œuvres et interprètes
     omni: null,                                 // œuvres d'un type, tous compositeurs { q, label, results, next, loading }
@@ -51,8 +52,8 @@ window.__dzWorks = function createWorks(ctx) {
     labelHits: null,                            // recherche unique : labels
     labelView: null,                            // catalogue d'un ou plusieurs labels
     browse: null,                               // catalogue des œuvres (index local) { id, label, sel, open, text, essential, sort, shown }
-    chart: null,                                // albums classiques du moment sur Deezer
-    pick: { form: [], instrument: [], formation: [], genre: [], essential: false }, // accueil : filtres cumulés avant d'ouvrir le catalogue
+    allComposers: null, cfText: "",            // onglet Compositeurs : liste complète d'Open Opus, filtre
+    pick: { form: [], instrument: [], formation: [], genre: [], essential: false }, // œuvres : filtres cumulés avant d'ouvrir le catalogue
     composer: null, works: null, wf: { text: "", genre: "all", form: null, instrument: null, popularOnly: false },
     work: null, entries: new Map(), enrich: new Map(), progress: null, done: false, error: null, cachedAt: null,
     sel: {}, open: {}, sort: "popular", text: "", shown: PAGE,
@@ -94,7 +95,7 @@ window.__dzWorks = function createWorks(ctx) {
     schedule(true);
   }
 
-  function goHome() { go("home"); }
+  function goHome() { go("home", { tab: "home" }); }
 
   function goBack() {
     const snap = backStack.pop();
@@ -141,7 +142,7 @@ window.__dzWorks = function createWorks(ctx) {
   const NOT_RECORD_LABEL = /publisher|distributor|holding|rights society|manufacturer|bootleg/i;
   // Sous-labels : filiales, marques (imprint), autres noms du même label.
   const isSubLabel = (r) => ((r.type === "label ownership" || r.type === "imprint") && r.direction === "forward") || r.type === "label rename";
-  const emptyLabelView = (extra) => ({ ids: [], labels: [], off: [], groups: new Map(), matches: new Map(), progress: {}, doneIds: new Set(),
+  const emptyLabelView = (extra) => ({ ids: [], labels: [], off: [], groups: new Map(), groupLabels: new Map(), matches: new Map(), progress: {}, doneIds: new Set(),
     sel: {}, open: {}, sort: "date-desc", text: "", shown: PAGE, requested: new Set(), lastPrio: "", ...extra });
 
   // Label désigné par son nom (fiche d'album, raccourci de l'accueil) : identifié
@@ -164,6 +165,10 @@ window.__dzWorks = function createWorks(ctx) {
         : classical.length === 1 ? classical[0]
         : exact.length && (exact[0].score || 0) >= 95 && (exact[0].score || 0) - (exact[1].score || 0) >= 20 ? exact[0] : null;
       if (best) return openLabels([best.id], { push: false });
+      // Plusieurs labels du même nom (Decca Classics, Decca Records, Decca Gold…) :
+      // réunis en un seul catalogue, chaque sous-label devient un filtre.
+      const family = labelFamily(byName, album.label);
+      if (family.length) return openLabels(family.map((l) => l.id), { push: false, title: album.label });
       V.resolving = false;
       V.candidates = [...byBarcode, ...byName.filter((l) => !byBarcode.some((b) => b.id === l.id))];
     } catch (e) { V.resolving = false; V.error = e.message; }
@@ -171,13 +176,28 @@ window.__dzWorks = function createWorks(ctx) {
   }
   const openLabelByName = (name) => openLabelFromAlbum({ label: name, upc: "" });
 
+  // Labels d'une même famille : même nom, éventuellement suivi d'un mot
+  // (« Decca Gold », « Decca Italy »). Sont écartés les sociétés sans disques,
+  // les contrefaçons, les branches non classiques et les labels hors alphabet latin.
+  const NOT_CLASSICAL_LABEL = /\b(jazz|broadway|nashville|country|crossover|junior|family|pop|rock|gospel|soul|dance)\b/i;
+  function labelFamily(found, name) {
+    const key = labelKeyOf(name);
+    if (!key) return [];
+    return found.filter((l) => {
+      const k = labelKeyOf(l.name);
+      return (k === key || k.startsWith(`${key} `)) && (l.score || 0) >= 35
+        && !NOT_RECORD_LABEL.test(l.type || "") && !/not for release|not a release|copyright|bootleg/i.test(l.disambiguation || "")
+        && !NOT_CLASSICAL_LABEL.test(`${l.name} ${l.disambiguation || ""}`) && !/[^\u0000-\u024f\s]/.test(l.name);
+    }).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 10);
+  }
+
   // Catalogue d'un ou plusieurs labels. Les sous-labels sont ajoutés (et cochés)
   // automatiquement ; off = labels décochés, affichés pour pouvoir les recocher.
-  async function openLabels(ids, { expand = true, off = [], push = true } = {}) {
+  async function openLabels(ids, { expand = true, off = [], push = true, title = "" } = {}) {
     ids = [...new Set(ids)];
     if (labelPort) { labelPort.disconnect(); labelPort = null; }
     go("label", { labelView: emptyLabelView({ ids, labels: ids.map((id) => ({ id, name: "…", relations: [] })), off, infosLoaded: false,
-      expanding: expand, loadDone: !ids.length, error: null }) }, { push });
+      expanding: expand, loadDone: !ids.length, error: null, title }) }, { push });
     labelCards = new Map();
     const V = S.labelView;
     const infos = new Map();
@@ -187,7 +207,7 @@ window.__dzWorks = function createWorks(ctx) {
     if (expand) {
       const subs = new Map();
       for (const id of ids) for (const r of infos.get(id)?.relations || []) {
-        if (isSubLabel(r) && !ids.includes(r.id) && !off.some((o) => o.id === r.id)) subs.set(r.id, r);
+        if (isSubLabel(r) && !ids.includes(r.id) && !off.some((o) => o.id === r.id) && !NOT_CLASSICAL_LABEL.test(r.name || "")) subs.set(r.id, r);
       }
       await Promise.all([...subs.keys()].map(fetchInfo));
       if (S.labelView !== V) return;
@@ -209,6 +229,9 @@ window.__dzWorks = function createWorks(ctx) {
       if (my !== labelPort) return;
       if (m.kind === "groups") {
         for (const g of m.groups) {
+          // Label(s) d'où vient l'album, pour le filtre « Label ».
+          if (!V.groupLabels.has(g.id)) V.groupLabels.set(g.id, new Set());
+          V.groupLabels.get(g.id).add(m.mbid);
           const ex = V.groups.get(g.id);
           if (!ex) { V.groups.set(g.id, { ...g, releases: [...g.releases] }); continue; }
           const seen = new Set(ex.releases.map((r) => r.id));
@@ -226,8 +249,8 @@ window.__dzWorks = function createWorks(ctx) {
   // Cocher / décocher un label remplace la page courante (pas d'entrée d'historique).
   function toggleLabel(id, name) {
     const V = S.labelView;
-    if (V.ids.includes(id)) openLabels(V.ids.filter((x) => x !== id), { expand: false, off: [...V.off, { id, name }], push: false });
-    else openLabels([...V.ids, id], { expand: false, off: V.off.filter((o) => o.id !== id), push: false });
+    if (V.ids.includes(id)) openLabels(V.ids.filter((x) => x !== id), { expand: false, off: [...V.off, { id, name }], push: false, title: V.title });
+    else openLabels([...V.ids, id], { expand: false, off: V.off.filter((o) => o.id !== id), push: false, title: V.title });
   }
 
   // Interprète cliqué : sa page Deezer (par identifiant, sinon par recherche du nom).
@@ -570,11 +593,52 @@ window.__dzWorks = function createWorks(ctx) {
   // --- Rendu ------------------------------------------------------------------
   // Chaque vue est construite une fois, puis mise à jour sur place (patch) :
   // les listes ne sont pas reconstruites et le défilement n'est jamais touché.
+  // Coque commune à toutes les pages : barre de recherche en haut, barre de menu
+  // fixe en bas (œuvres, compositeurs, époques, labels). Construite une fois.
+  const TABS = [["home", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
+  let shell = null;
+  function buildShell() {
+    const input = h("input", { type: "search", class: "w-search", enterkeyhint: "search", "aria-label": "Rechercher",
+      placeholder: "Compositeur, œuvre, interprète, label…", value: S.q, oninput: (e) => onTopSearch(e.target.value) });
+    const view = h("div", { class: "w-view" });
+    const tabs = TABS.map(([id, label, icon]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
+      h("span", { class: "w-tab-icon", "aria-hidden": "true" }, icon), h("span", { class: "w-tab-label" }, label)));
+    const root = h("div", { class: "w-shell" },
+      h("div", { class: "w-topbar" }, input),
+      view,
+      h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
+    return { root, input, view, tabs };
+  }
+  function patchShell() {
+    if (document.activeElement !== shell.input && shell.input.value !== S.q) shell.input.value = S.q;
+    for (const t of shell.tabs) t.classList.toggle("on", t.dataset.tab === S.tab);
+  }
+  function openTab(id) {
+    if (S.view === id && S.tab === id) return;
+    go(id, { tab: id });
+    if (id === "composers") ensureComposers();
+  }
+  // Saisie dans la barre du haut : la page de résultats s'ouvre dès la première
+  // lettre ; effacer la recherche ramène à la page d'avant.
+  function onTopSearch(v) {
+    if (v.trim() && S.view !== "search") go("search");
+    else if (!v.trim() && S.view === "search") { S.q = ""; return goBack(); }
+    onSearchInput(v);
+  }
+
   function render(el) {
-    container = el;
+    if (container !== el || !shell || !el.contains(shell.root)) {
+      container = el;
+      shell = buildShell();
+      el.replaceChildren(shell.root);
+      refs = null;
+    }
+    patchShell();
+    const host = shell.view;
     const key = {
       work: () => `work:${S.work?.id}`, composer: () => `composer:${S.composer?.id}`, omni: () => `omni:${S.omni?.q}`,
       epoch: () => `epoch:${S.epoch?.id}`, artist: () => `artist:${S.artist?.info?.id}`, home: () => "home",
+      search: () => "search", composers: () => "composers", epochs: () => "epochs", labels: () => "labels",
       album: () => `album:${S.albumView?.id}`, browse: () => `browse:${S.browse?.id}`,
       label: () => `label:${(S.labelView?.ids || []).join(",")}|${(S.labelView?.off || []).map((o) => o.id).join(",")}|${S.labelView?.infosLoaded}|${!!S.labelView?.candidates}`,
     }[S.view]();
@@ -582,12 +646,14 @@ window.__dzWorks = function createWorks(ctx) {
       home: [buildHome, patchHome], composer: [buildComposer, patchComposer], work: [buildWork, patchWork],
       omni: [buildOmni, patchOmni], epoch: [buildEpoch, patchEpoch], artist: [buildArtist, patchArtist],
       album: [buildAlbum, patchAlbum], label: [buildLabel, patchLabel], browse: [buildBrowse, patchBrowse],
+      search: [buildSearch, patchSearch], composers: [buildComposers, patchComposers], epochs: [buildEpochs, patchEpochs],
+      labels: [buildLabels, () => {}],
     };
-    if (key !== builtKey || !refs || !container.contains(refs.root)) {
+    if (key !== builtKey || !refs || !host.contains(refs.root)) {
       builtKey = key;
       refs = { root: h("div", { class: "w-root" }) };
       views[S.view][0](refs);
-      container.replaceChildren(refs.root);
+      host.replaceChildren(refs.root);
       views[S.view][1](refs);
       // Retour d'une fiche d'album : on retrouve la liste au même endroit.
       if (restoreKey === key && scrollMemo.has(key)) {
@@ -602,7 +668,7 @@ window.__dzWorks = function createWorks(ctx) {
   }
 
   // Fil d'Ariane, précédé d'un bouton « ← » dès qu'il existe une page précédente.
-  const BACK_LABELS = { home: "Accueil", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
+  const BACK_LABELS = { home: "Œuvres", search: "Recherche", composers: "Compositeurs", epochs: "Époques", labels: "Labels", composer: "Compositeur", work: "Enregistrements", omni: "Liste d'œuvres", browse: "Catalogue",
     epoch: "Époque", artist: "Interprète", album: "Album", label: "Label" };
   function crumbs(...items) {
     return h("nav", { class: "w-crumbs" },
@@ -734,18 +800,12 @@ window.__dzWorks = function createWorks(ctx) {
       h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres →"));
   }
 
+  // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue.
   function buildHome(r) {
     r.pickBar = h("div", { class: "w-pickbar", hidden: true });
-    r.results = h("div", { class: "w-sections" });
-    r.popular = h("div", { class: "w-composers" });
-    r.chart = h("div", { class: "grid w-grid" });
     const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
-      h("h2", {}, "Rechercher"),
-      h("input", { type: "search", class: "w-big", placeholder: "Compositeur, œuvre, interprète ou label : Rachmaninov, concerto pour violon, Trifonov, Chandos…",
-        value: S.q, oninput: (e) => onSearchInput(e.target.value) }),
-      r.results,
-      h("div", { class: "w-section-head" }, h("h3", {}, "Parcourir les œuvres"),
+      h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
         h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue →")),
       h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
       h("div", { class: "w-chiprows" },
@@ -755,30 +815,83 @@ window.__dzWorks = function createWorks(ctx) {
         row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
         row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
       r.pickBar,
-      h("h3", {}, "Compositeurs par époque"),
-      h("div", { class: "chips" }, EPOCHS.map(([id, label]) => h("button", { class: "chip", onclick: () => openEpoch(id, label) }, label))),
-      h("h3", {}, "Labels classiques"),
-      h("div", { class: "chips" }, CLASSICAL_LABELS.map((l) => h("button", { class: "chip", onclick: () => openLabelByName(l) }, l))),
-      h("h3", {}, "En ce moment sur Deezer"),
-      h("div", { class: "muted small" }, "Les albums classiques les plus écoutés en ce moment."),
-      r.chart,
-      h("h3", {}, "Compositeurs populaires"),
-      r.popular,
       // Réglages propres à l'extension ou à l'application web.
       ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
         h("input", { type: "checkbox", checked: ctx.prefs().inApp !== false, onchange: (e) => ctx.setPref("inApp", e.target.checked) }),
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
+  }
+  function patchHome(r) { patchPick(r); }
+
+  // Résultats de la barre de recherche (compositeurs, œuvres, interprètes, labels).
+  function buildSearch(r) {
+    r.results = h("div", { class: "w-sections" });
+    r.root.append(h("div", { class: "w-scroll" }, r.results));
+  }
+
+  // Onglet « Compositeurs » : les plus connus, puis tous ceux d'Open Opus.
+  function ensureComposers() {
     if (!S.popular) call("ooPopularComposers").then((p) => { S.popular = p; schedule(); }).catch(() => {});
-    if (!S.chart) call("dzClassicalChart").then((c) => { S.chart = c; schedule(); }).catch(() => { S.chart = []; });
-    setTimeout(() => r.root.querySelector("input")?.focus({ preventScroll: true }), 0);
+    if (!S.allComposers) call("ooAllComposers").then((p) => { S.allComposers = p; schedule(); }).catch(() => { S.allComposers = []; schedule(); });
   }
-  // Carte d'album simple (classement, etc.) : clic = fiche, ▶ = Deezer.
-  function simpleAlbumCard(a) {
-    return h("div", { class: "item", role: "button", tabindex: "0", title: `${a.title}\n(cliquez pour la fiche de l'album)`,
-      onclick: () => openAlbumDetail(a.id, a), onkeydown: (ev) => { if (ev.key === "Enter") openAlbumDetail(a.id, a); } },
-      h("div", { class: "cover" }, a.cover ? h("img", { src: a.cover, alt: "", loading: "lazy" }) : h("div", { class: "ph" }, (a.title || "?")[0]), playButton(a.id)),
-      h("div", { class: "t" }, a.title), h("div", { class: "a" }, a.artist));
+  function buildComposers(r) {
+    ensureComposers();
+    r.popular = h("div", { class: "w-composers" });
+    r.all = h("div", { class: "w-composers" });
+    r.count = h("span", { class: "muted small" });
+    r.root.append(h("div", { class: "w-scroll" },
+      h("h2", {}, "Compositeurs"),
+      h("h3", {}, "Les plus écoutés"),
+      r.popular,
+      h("div", { class: "w-section-head" }, h("h3", {}, "Tous les compositeurs"), r.count),
+      h("div", { class: "w-toolbar" }, h("input", { type: "search", placeholder: "Filtrer par nom…", value: S.cfText,
+        oninput: (e) => { S.cfText = e.target.value; patchComposers(r); } })),
+      h("div", { class: "muted small" }, "Les autres compositeurs (moins connus) se trouvent avec la barre de recherche."),
+      r.all));
   }
+  function patchComposers(r) {
+    if (r.popular.childElementCount !== (S.popular || []).length) r.popular.replaceChildren(...(S.popular || []).map(composerCard));
+    if (!S.allComposers) { r.all.replaceChildren(h("div", { class: "muted" }, "Chargement…")); return; }
+    const q = norm(S.cfText);
+    const list = S.allComposers.filter((c) => !q || norm(`${c.complete_name} ${c.name}`).includes(q))
+      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    const key = `${q}|${list.length}`;
+    r.count.textContent = `${list.length} compositeur${list.length > 1 ? "s" : ""}`;
+    if (r.all.dataset.key !== key) { r.all.dataset.key = key; r.all.replaceChildren(...list.map(composerCard)); }
+  }
+
+  // Onglet « Époques » : chaque époque, ses dates et quelques compositeurs.
+  const EPOCH_YEARS = {
+    Medieval: "avant 1400", Renaissance: "1400 – 1600", Baroque: "1600 – 1750", Classical: "1750 – 1820", "Early Romantic": "1800 – 1850",
+    Romantic: "1830 – 1900", "Late Romantic": "1870 – 1920", "20th Century": "1900 – 1950", "Post-War": "1945 – 2000", "21st Century": "depuis 2000",
+  };
+  function buildEpochs(r) {
+    ensureComposers();
+    r.list = h("div", { class: "w-works" });
+    r.root.append(h("div", { class: "w-scroll" }, h("h2", {}, "Époques"), r.list));
+  }
+  function patchEpochs(r) {
+    const key = String(S.allComposers?.length || 0);
+    if (r.list.dataset.key === key) return;
+    r.list.dataset.key = key;
+    r.list.replaceChildren(...EPOCHS.map(([id, label]) => {
+      const names = (S.allComposers || []).filter((c) => c.epoch === id)
+        .sort((a, b) => (parseInt(a.birth, 10) || 0) - (parseInt(b.birth, 10) || 0)).map((c) => c.name);
+      return h("button", { class: "w-work", onclick: () => openEpoch(id, label) },
+        h("div", {}, h("div", { class: "strong" }, label),
+          h("div", { class: "muted small" }, [EPOCH_YEARS[id], names.slice(0, 5).join(", ") + (names.length > 5 ? "…" : "")].filter(Boolean).join(" · "))),
+        names.length ? h("span", { class: "tag" }, `${names.length}`) : "");
+    }));
+  }
+
+  // Onglet « Labels » : les grands labels classiques (sous-labels regroupés).
+  function buildLabels(r) {
+    r.root.append(h("div", { class: "w-scroll" },
+      h("h2", {}, "Labels"),
+      h("div", { class: "muted small" }, "Chaque label s'ouvre avec ses sous-labels réunis, que l'on peut ensuite filtrer. Les autres labels se trouvent avec la barre de recherche."),
+      h("div", { class: "w-works" }, CLASSICAL_LABELS.map((l) => h("button", { class: "w-work", onclick: () => openLabelByName(l) },
+        h("div", { class: "strong" }, l), h("span", { class: "tag" }, "Label"))))));
+  }
+
   function composerCard(c) {
     const img = h("img", { src: c.portrait, alt: "", loading: "lazy" });
     img.addEventListener("error", () => img.replaceWith(h("div", { class: "ph" }, (c.name || "?")[0])));
@@ -832,7 +945,7 @@ window.__dzWorks = function createWorks(ctx) {
     }
     return { nodes, shown, groups: ordered.length };
   }
-  function patchHome(r) {
+  function patchSearch(r) {
     const searching = Array.isArray(S.results);
     const section = (title, body, more) => h("section", { class: "w-section" }, h("div", { class: "w-section-head" }, h("h3", {}, title), more || ""), body);
     r.results.replaceChildren(...[
@@ -846,10 +959,8 @@ window.__dzWorks = function createWorks(ctx) {
           h("span", { class: "tag" }, "Label"))))) : "",
       S.searching ? h("div", { class: "muted small" }, "Recherche…") : "",
       searching && !S.searching && !S.results.length && !S.workHits?.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
+      !searching && !S.searching ? h("div", { class: "muted" }, "Tapez au moins 3 lettres.") : "",
     ].flat());
-    if (r.popular.childElementCount !== (S.popular || []).length) r.popular.replaceChildren(...(S.popular || []).map(composerCard));
-    if (S.chart && r.chart.childElementCount !== S.chart.length) r.chart.replaceChildren(...S.chart.slice(0, 12).map(simpleAlbumCard));
-    patchPick(r);
   }
 
   // --- Œuvres d'un type, tous compositeurs, avec filtres --------------------------
@@ -1471,7 +1582,7 @@ window.__dzWorks = function createWorks(ctx) {
     if (r.resolveOnly) return;
     const V = S.labelView;
     const names = V.labels.map((l) => l.name);
-    r.title.textContent = names.length > 1 ? `${names[0]} + ${names.length - 1} label${names.length > 2 ? "s" : ""}` : names[0] || V.title || "Label";
+    r.title.textContent = V.title || names[0] || "Label";
     // Labels inclus (cochés) / décochés, puis autres labels liés (« + »).
     const chipKey = `${V.infosLoaded}|${V.ids.join(",")}|${V.off.map((o) => o.id).join(",")}`;
     if (r.chips.dataset.key !== chipKey) {
@@ -1483,7 +1594,8 @@ window.__dzWorks = function createWorks(ctx) {
       for (const l of V.labels) for (const rel of l.relations || []) if (!known.has(rel.id) && !related.has(rel.id)) related.set(rel.id, rel);
       r.chips.replaceChildren(
         !V.infosLoaded ? h("div", { class: "muted small" }, V.expanding ? "Recherche des sous-labels…" : "Chargement…") : "",
-        V.infosLoaded && (V.labels.length > 1 || V.off.length) ? h("div", { class: "chips" }, V.labels.map((l) => chip(l.id, l.name, true)), V.off.map((o) => chip(o.id, o.name, false))) : "",
+        V.infosLoaded && V.labels.length > 1 ? h("div", { class: "muted small" }, `${V.labels.length} labels réunis : ${V.labels.map((l) => l.name).join(", ")}. Filtrez-les avec « Label ».`) : "",
+        V.infosLoaded && V.off.length ? h("div", { class: "chips" }, V.off.map((o) => chip(o.id, o.name, false))) : "",
         V.infosLoaded && related.size ? h("div", { class: "chips w-related" }, h("span", { class: "muted small" }, "Labels liés :"),
           [...related.values()].map((rel) => {
             const nm = LABEL_REL[rel.type] || [rel.type, rel.type];
@@ -1491,16 +1603,19 @@ window.__dzWorks = function createWorks(ctx) {
           })) : "");
     }
 
+    const nameOf = new Map(V.labels.map((l) => [l.id, l.name]));
+    const facets = V.labels.length > 1 ? [["label", "Label"], ...LABEL_FACETS] : LABEL_FACETS;
     const all = [...V.groups.values()].map((g) => {
       const m = V.matches.get(g.id);
       const y = parseInt((g.date || "").slice(0, 4), 10);
-      return { g, m, d: { artist: g.firstArtist ? [g.firstArtist] : [], decade: y ? [`Années ${Math.floor(y / 10) * 10}`] : [], type: [(g.type || "Album").split(" · ")[0]], year: y || 0 } };
+      const lbl = [...new Set([...(V.groupLabels.get(g.id) || [])].map((id) => nameOf.get(id)).filter(Boolean))];
+      return { g, m, d: { label: lbl, artist: g.firstArtist ? [g.firstArtist] : [], decade: y ? [`Années ${Math.floor(y / 10) * 10}`] : [], type: [(g.type || "Album").split(" · ")[0]], year: y || 0 } };
     });
     const available = (x) => x.m && ["exact", "label", "probable"].includes(x.m.status);
     const q = norm(V.text);
     const pass = (x, except) => {
       if (q && !norm(`${g2text(x.g)} ${x.m?.album?.title || ""}`).includes(q)) return false;
-      for (const [k] of LABEL_FACETS) {
+      for (const [k] of facets) {
         if (k === except) continue;
         const sel = V.sel[k];
         if (sel?.size && !x.d[k].some((v) => sel.has(v))) return false;
@@ -1540,7 +1655,7 @@ window.__dzWorks = function createWorks(ctx) {
       !V.loadDone || checking ? bar : "");
 
     const shownAll = all.filter(available);
-    r.facets.replaceChildren(...LABEL_FACETS.map(([k, label]) => {
+    r.facets.replaceChildren(...facets.map(([k, label]) => {
       const counts = new Map();
       for (const x of shownAll) if (pass(x, k)) for (const v of x.d[k]) counts.set(v, (counts.get(v) || 0) + 1);
       const sel = V.sel[k] || new Set();
@@ -1782,7 +1897,7 @@ window.__dzWorks = function createWorks(ctx) {
 
   return {
     render,
-    reset: () => go("home"),
+    reset: () => go("home", { tab: "home" }),
     get view() { return S.view; },
   };
 };
