@@ -53,6 +53,7 @@ window.__dzWorks = function createWorks(ctx) {
     labelView: null,                            // catalogue d'un ou plusieurs labels
     browse: null,                               // catalogue des œuvres (index local) { id, label, sel, open, text, essential, sort, shown }
     allComposers: null, cfText: "",            // onglet Compositeurs : liste complète d'Open Opus, filtre
+    pick: { form: [], instrument: [], formation: [], genre: [], essential: false }, // œuvres : filtres cumulés avant d'ouvrir le catalogue
     composer: null, works: null, wf: { text: "", genre: "all", form: null, instrument: null, popularOnly: false },
     work: null, entries: new Map(), enrich: new Map(), progress: null, done: false, error: null, cachedAt: null,
     sel: {}, open: {}, sort: "popular", text: "", shown: PAGE,
@@ -680,9 +681,11 @@ window.__dzWorks = function createWorks(ctx) {
 
 
   // --- Accueil : recherche unique (compositeurs, œuvres, interprètes) + raccourcis ---
-  // Raccourcis de l'accueil : chacun ouvre le catalogue des œuvres avec des filtres
-  // déjà choisis (qu'on peut ensuite combiner librement).
+  // Raccourcis de l'accueil : on en coche plusieurs (un type d'œuvre, puis autant
+  // d'instruments, formations, genres qu'on veut), puis on ouvre le catalogue des
+  // œuvres avec ces filtres croisés (orgue + concertos = concertos pour orgue).
   const TYPE_SHORTCUTS = [
+    ["Concertos", { form: ["Concerto"] }], ["Sonates", { form: ["Sonate"] }],
     ["Concertos pour piano", { form: ["Concerto"], instrument: ["Piano"] }], ["Concertos pour violon", { form: ["Concerto"], instrument: ["Violon"] }],
     ["Concertos pour violoncelle", { form: ["Concerto"], instrument: ["Violoncelle"] }], ["Symphonies", { form: ["Symphonie"] }],
     ["Quatuors à cordes", { formation: ["Quatuor"], instrument: ["Cordes"] }], ["Sonates pour piano", { form: ["Sonate"], formation: ["Clavier seul"] }],
@@ -709,24 +712,115 @@ window.__dzWorks = function createWorks(ctx) {
 
   const year4 = (d) => (d || "").slice(0, 4);
 
-  // Onglet « Œuvres » (page d'accueil) : raccourcis vers le catalogue des œuvres.
+  // --- Accueil : filtres d'œuvres cumulables -------------------------------------
+  const TYPE_PRESETS = new Map(TYPE_SHORTCUTS);
+  const PICK_ROWS = ["form", "instrument", "formation", "genre"];
+  const PICK_NONE = { form: [], instrument: [], formation: [], genre: [], essential: false };
+  // Filtres du catalogue (rubrique → valeurs) correspondant aux choix de l'accueil.
+  // Dans une même rubrique les valeurs s'additionnent (piano ou orgue) ; d'une
+  // rubrique à l'autre elles se croisent (concerto et orgue).
+  function pickSel(p) {
+    const sel = {};
+    for (const k of PICK_ROWS) if (p[k].length) sel[k] = new Set(p[k]);
+    return sel;
+  }
+  const pickEmpty = (p) => PICK_ROWS.every((k) => !p[k].length) && !p.essential;
+  // Un type d'œuvre (« Concertos pour piano ») est un raccourci qui règle la forme
+  // et, s'il y a lieu, l'instrument ou la formation. Il est allumé quand ses
+  // valeurs sont choisies (même forme, instrument ou formation compris).
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  function typeOn(p, label) {
+    const t = TYPE_PRESETS.get(label);
+    return sameSet(t.form || [], p.form) && Object.entries(t).every(([k, vals]) => k === "form" || vals.every((v) => p[k].includes(v)));
+  }
+  const pickHas = (p, row, v) => (row === "type" ? typeOn(p, v) : row === "essential" ? p.essential : p[row].includes(v));
+  // Choix obtenus en touchant une puce. Un type remplace la forme (et l'instrument
+  // ou la formation qu'il précise) ; les autres puces se cumulent dans leur rubrique.
+  // only : rubrique réduite à cette seule valeur (compte affiché sur chaque puce).
+  function pickWith(p, row, v, only = false) {
+    const q = { ...p };
+    if (row === "type") {
+      const t = TYPE_PRESETS.get(v);
+      if (!only && typeOn(p, v)) { q.form = []; for (const [k, vals] of Object.entries(t)) q[k] = q[k].filter((x) => !vals.includes(x)); }
+      else { q.form = t.form || []; for (const [k, vals] of Object.entries(t)) if (k !== "form") q[k] = [...vals]; }
+    } else if (row === "essential") q.essential = only || !p.essential;
+    else q[row] = only ? [v] : p[row].includes(v) ? p[row].filter((x) => x !== v) : [...p[row], v];
+    return q;
+  }
+  // Intitulé : le type le plus précis qui s'applique, puis les autres choix.
+  function pickLabel(p) {
+    const types = TYPE_SHORTCUTS.filter(([label]) => p.form.length && typeOn(p, label))
+      .sort((a, b) => Object.values(b[1]).flat().length - Object.values(a[1]).flat().length);
+    const t = types[0];
+    const covered = new Set(t ? Object.values(t[1]).flat() : []);
+    const parts = [t?.[0], ...PICK_ROWS.flatMap((k) => p[k].filter((v) => !covered.has(v)))].filter(Boolean);
+    if (p.essential) parts.push(parts.length ? "incontournables" : "Les incontournables");
+    return parts.join(" · ");
+  }
+  function pickChip(r, row, v) {
+    const btn = h("button", { class: "chip", onclick: () => {
+      S.pick = pickWith(S.pick, row, v);
+      ensureIndex();
+      patchHome(r);
+    } }, v, h("span", { class: "n" }));
+    (r.pickChips || (r.pickChips = [])).push({ row, v, btn });
+    return btn;
+  }
+  function openPick() {
+    const p = S.pick;
+    openBrowse(pickLabel(p) || "Toutes les œuvres", Object.fromEntries(Object.entries(pickSel(p)).map(([k, set]) => [k, [...set]])), { essential: p.essential });
+  }
+  let pickCountsKey = "", pickCounts = null;
+  function patchPick(r) {
+    if (!r.pickChips) return;
+    const p = S.pick;
+    // Nombre d'œuvres de chaque puce, croisée avec les autres choix (index chargé).
+    const key = `${INDEX?.length}|${JSON.stringify(p)}`;
+    if (INDEX && key !== pickCountsKey) {
+      pickCountsKey = key;
+      const count = (q) => { const sel = pickSel(q); return INDEX.reduce((n, x) => n + (indexPass(x, sel, q.essential) ? 1 : 0), 0); };
+      pickCounts = { total: count(p), chips: r.pickChips.map(({ row, v }) => count(pickWith(p, row, v, true))) };
+    }
+    const counted = INDEX && pickCounts && pickCountsKey === key;
+    r.pickChips.forEach(({ row, v, btn }, i) => {
+      const on = pickHas(p, row, v), n = counted ? pickCounts.chips[i] : null;
+      btn.className = `chip${on ? " sel" : ""}${n === 0 && !on ? " zero" : ""}`;
+      btn.title = n == null ? "" : `${n} œuvre${n > 1 ? "s" : ""}${pickEmpty(p) ? "" : " avec les autres choix"}`;
+      btn.lastChild.textContent = n == null || pickEmpty(p) ? "" : ` ${n}`;
+    });
+    if (pickEmpty(p)) { r.pickBar.hidden = true; return; }
+    r.pickBar.hidden = false;
+    const total = counted ? pickCounts.total : null;
+    const ip = indexProgress;
+    r.pickBar.replaceChildren(
+      h("div", { class: "w-pickbar-sum" }, h("span", { class: "strong" }, pickLabel(p)),
+        h("span", { class: "small" }, h("span", { class: "muted" }, INDEX ? `${total} œuvre${total > 1 ? "s" : ""}`
+          : ip?.error ? `Catalogue indisponible : ${ip.error}` : `Préparation du catalogue… ${ip ? `${ip.done} / ${ip.total}` : ""}`),
+          " · ", h("button", { class: "link small", onclick: () => { S.pick = { ...PICK_NONE }; patchHome(r); } }, "effacer"))),
+      h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres →"));
+  }
+
+  // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue.
   function buildHome(r) {
+    r.pickBar = h("div", { class: "w-pickbar", hidden: true });
     const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
       h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
         h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue →")),
+      h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
       h("div", { class: "w-chiprows" },
-        row("Sélection", [h("button", { class: "chip sel", onclick: () => openBrowse("Les incontournables", {}, { essential: true }) }, "★ Les incontournables")]),
-        row("Type d'œuvre", TYPE_SHORTCUTS.map(([label, preset]) => h("button", { class: "chip", onclick: () => openBrowse(label, preset) }, label))),
-        row("Instrument", INSTRUMENT_SHORTCUTS.map((i) => h("button", { class: "chip", onclick: () => openBrowse(`Œuvres : ${i.toLowerCase()}`, { instrument: [i] }) }, i))),
-        row("Formation", FORMATIONS.map((f) => h("button", { class: "chip", onclick: () => openBrowse(f, { formation: [f] }) }, f))),
-        row("Genre", Object.values(GENRES).map((g) => h("button", { class: "chip", onclick: () => openBrowse(g, { genre: [g] }) }, g)))),
+        row("Type d'œuvre", TYPE_SHORTCUTS.map(([label]) => pickChip(r, "type", label))),
+        row("Instrument", INSTRUMENT_SHORTCUTS.map((i) => pickChip(r, "instrument", i))),
+        row("Formation", FORMATIONS.map((f) => pickChip(r, "formation", f))),
+        row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
+        row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
+      r.pickBar,
       // Réglages propres à l'extension ou à l'application web.
       ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
         h("input", { type: "checkbox", checked: ctx.prefs().inApp !== false, onchange: (e) => ctx.setPref("inApp", e.target.checked) }),
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
   }
-  function patchHome() {}
+  function patchHome(r) { patchPick(r); }
 
   // Résultats de la barre de recherche (compositeurs, œuvres, interprètes, labels).
   function buildSearch(r) {
@@ -1674,6 +1768,18 @@ window.__dzWorks = function createWorks(ctx) {
 
   const BROWSE_FACETS = [["epoch", "Époque"], ["genre", "Genre"], ["formation", "Formation"], ["instrument", "Instrument"], ["form", "Forme"],
     ["composer", "Compositeur"], ["key", "Tonalité"]];
+  // Une œuvre de l'index passe-t-elle les filtres ? Rubriques croisées entre elles,
+  // valeurs d'une même rubrique additionnées. except : rubrique ignorée (comptes).
+  function indexPass(x, sel, essential, q = "", except = null) {
+    if (essential && !x.w.popular && !x.w.recommended) return false;
+    if (q && !x.text.includes(q)) return false;
+    for (const [k] of BROWSE_FACETS) {
+      if (k === except) continue;
+      const set = sel[k];
+      if (set?.size && !x.v[k].some((v) => set.has(v))) return false;
+    }
+    return true;
+  }
 
   function openBrowse(label, preset = {}, { essential = false } = {}) {
     const sel = {};
@@ -1733,16 +1839,7 @@ window.__dzWorks = function createWorks(ctx) {
     }
     r.status.textContent = `${INDEX.length} œuvres de ${new Set(INDEX.map((x) => x.c?.id)).size} compositeurs (Open Opus)`;
     const q = norm(B.text);
-    const pass = (x, except) => {
-      if (B.essential && !x.w.popular && !x.w.recommended) return false;
-      if (q && !x.text.includes(q)) return false;
-      for (const [k] of BROWSE_FACETS) {
-        if (k === except) continue;
-        const set = B.sel[k];
-        if (set?.size && !x.v[k].some((v) => set.has(v))) return false;
-      }
-      return true;
-    };
+    const pass = (x, except) => indexPass(x, B.sel, B.essential, q, except);
     const order = {
       epoch: (v) => EPOCHS.findIndex(([, fr]) => fr === v), formation: (v) => FORMATIONS.indexOf(v), genre: (v) => Object.values(GENRES).indexOf(v),
     };

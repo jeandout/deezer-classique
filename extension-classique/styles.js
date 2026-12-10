@@ -127,6 +127,14 @@ select option { background: var(--bg); color: var(--fg); }
 .w-chiprow .lbl { width: 84px; flex: none; }
 .chip.sel { background: var(--acc); color: #fff; }
 .chip .n { opacity: .65; font-weight: 500; font-size: 12px; }
+.chip.zero { opacity: .4; }
+/* Accueil : choix cumulés, résumé et bouton « Voir les œuvres » */
+.w-pickbar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 10px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.w-pickbar[hidden] { display: none; }
+.w-pickbar-sum { flex: 1 1 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.w-pickbar-sum .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-pickbar .btn.primary { align-self: center; flex: none; white-space: nowrap; }
 .w-works { display: flex; flex-direction: column; }
 .w-work { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: none; border: 0;
   border-bottom: 1px solid var(--line); color: var(--fg); padding: 12px 8px; cursor: pointer; font-size: 14px; }
