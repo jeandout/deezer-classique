@@ -3,6 +3,7 @@
   "short_name": "Classique",
   "description": "Moteur de recherche de musique classique, écoute dans Deezer. Projet personnel, non affilié à Deezer.",
   "lang": "fr",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
