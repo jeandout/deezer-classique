@@ -209,9 +209,19 @@ select option { background: var(--bg); color: var(--fg); }
 .w-album-works li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-album-works .link { text-align: left; font-size: 13px; }
 .w-facets-head, .w-filter-btn { display: none; }
+/* Coque : recherche en haut, page au milieu, barre de menu fixe en bas */
+.w-shell, .w-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.w-topbar { flex: none; padding: 4px 24px 10px; }
+.w-search { width: 100%; box-sizing: border-box; height: 44px !important; font-size: 16px !important; padding: 0 18px !important; }
+.w-nav { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--bg); }
+.w-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; border: 0; background: none;
+  color: var(--mut); font-size: 12px; font-weight: 600; cursor: pointer; }
+.w-tab-icon { font-size: 18px; line-height: 1; }
+.w-tab:hover { color: var(--fg); }
+.w-tab.on { color: var(--acc); }
 /* Écran étroit (téléphone, fenêtre réduite) : filtres dans un panneau glissant */
 @media (max-width: 760px) {
-  .w-scroll, .w-workhead { padding-left: 16px; padding-right: 16px; }
+  .w-scroll, .w-workhead, .w-topbar { padding-left: 16px; padding-right: 16px; }
   .w-scroll h2, .w-workhead h2 { font-size: 21px; }
   /* Toute la vue défile : l'en-tête de l'œuvre disparaît en faisant glisser. */
   .w-root { overflow-y: auto; -webkit-overflow-scrolling: touch; }

@@ -695,17 +695,15 @@ async function buildWorksIndex(send, isCancelled) {
   send({ kind: "index", index });
 }
 
-// Albums classiques du moment sur Deezer (classement du genre Classique).
-async function dzClassicalChart() {
-  return cached("dzchart98", 6 * 3600 * 1000, async () => {
-    const d = await dz("/chart/98/albums?limit=24", true);
-    return (d.data || []).map((a) => ({ id: a.id, title: a.title, cover: a.cover_medium || "", artist: a.artist?.name || "" }));
-  });
+// Tous les compositeurs d'Open Opus (environ 220), pour l'onglet Compositeurs.
+async function ooAllComposers() {
+  return cached("ooall", TTL.ooComposers, async () =>
+    ((await oo("/composer/list/name/all.json")).composers || []).map(compactComposer));
 }
 
 // --- Messages ------------------------------------------------------------------
 const worksHandlers = {
-  dzClassicalChart: () => dzClassicalChart(),
+  ooAllComposers: () => ooAllComposers(),
   ooOmni: (msg) => ooOmni(msg.q, msg.offset || 0),
   ooEpoch: (msg) => ooEpoch(msg.epoch),
   dzArtistSearch: (msg) => dzArtistSearch(msg.q),
