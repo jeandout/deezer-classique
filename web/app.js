@@ -144,6 +144,9 @@
   // L'application installée reste ouverte en arrière-plan sans être rechargée :
   // à chaque retour au premier plan on vérifie s'il existe une nouvelle version,
   // et si oui on recharge la page pour l'afficher.
+  // Demande au navigateur de ne pas effacer la base locale (Safari efface sinon
+  // les données d'un site non ouvert depuis environ 7 jours).
+  navigator.storage?.persist?.().catch(() => {});
   if ("serviceWorker" in navigator) {
     const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;

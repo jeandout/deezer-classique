@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Chaque lundi : base des œuvres reconstruite depuis Open Opus et republiée.
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
@@ -25,6 +28,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assembler le site
         run: ./scripts/build-web.sh
+      # Base des œuvres en un seul fichier. Si Open Opus ne répond pas, on reprend
+      # celle déjà en ligne ; à défaut, l'application interroge Open Opus elle-même.
+      - name: Construire la base des œuvres
+        run: |
+          node scripts/build-index.mjs _site/data/works-index.json \
+            || curl -fsSL --create-dirs -o _site/data/works-index.json https://jeandout.github.io/deezer-classique/data/works-index.json \
+            || echo "Base des œuvres non publiée : l'application la construira elle-même"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
