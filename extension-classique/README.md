@@ -48,8 +48,10 @@ des pistes différent (mouvements enchaînés).
 | Albums, pistes, durées, interprètes, label, pochettes | API publique Deezer |
 | Rôles exacts (soliste et instrument, chef, orchestre), lieu, date, live, ingénieurs, directeur artistique | MusicBrainz, via le code ISRC de chaque piste |
 
-Les détails MusicBrainz arrivent progressivement (une requête par seconde) : environ
-5 secondes par album la première fois, puis tout est en cache. Ils existent surtout pour
+Les détails MusicBrainz arrivent progressivement (une requête par seconde) : une
+recherche groupée par lot de 25 enregistrements, puis une requête par enregistrement
+que MusicBrainz connaît ; tout est ensuite en cache. Quand MusicBrainz refuse
+(HTTP 503), toute la file s'arrête le temps de l'attente au lieu d'insister. Ils existent surtout pour
 les grands labels ; sinon les interprètes viennent de Deezer et le chef est deviné
 (affiché avec « ? »).
 

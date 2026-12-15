@@ -449,14 +449,68 @@ async function mbByIsrc(isrc, urgent = false) {
   return v;
 }
 
+// ISRC déjà en cache : la valeur (enregistrement ou null), sinon undefined.
+async function isrcCached(isrc) {
+  const key = `isrc:${isrc}`;
+  const o = (await chrome.storage.local.get(key))[key];
+  return o && Date.now() - o.t < (o.v ? TTL.isrcFound : TTL.isrcNone) ? o.v : undefined;
+}
+
+// Enrichit plusieurs enregistrements d'un coup. MusicBrainz n'accepte qu'une
+// requête par seconde et en refuse souvent (HTTP 503) quand il est chargé :
+// interroger chaque ISRC un par un (jusqu'à 3 par enregistrement) prenait
+// des dizaines de minutes pour une œuvre. Ici, une seule recherche couvre
+// tous les ISRC du lot, et on ne consulte en détail que les enregistrements
+// que MusicBrainz connaît. onEntry(id, data) est appelé dès qu'un
+// enregistrement est réglé.
+const ISRC_BATCH = 25;
+async function enrichEntries(entries, onEntry, isCancelled = () => false) {
+  const isrcsOf = (e) => [...new Set(e.tracks.filter((t) => t.isrc).map((t) => t.isrc))].slice(0, 3);
+  const known = new Map();
+  for (const e of entries) for (const i of isrcsOf(e)) {
+    if (!known.has(i)) { const v = await isrcCached(i); if (v !== undefined) known.set(i, v); }
+  }
+  // Recherche groupée des ISRC inconnus : ISRC -> identifiants MusicBrainz.
+  const todo = [...new Set(entries.flatMap(isrcsOf))].filter((i) => !known.has(i));
+  const mbids = new Map();
+  for (let k = 0; k < todo.length && !isCancelled(); k += ISRC_BATCH) {
+    const part = todo.slice(k, k + ISRC_BATCH);
+    const q = encodeURIComponent(part.map((i) => `isrc:${i}`).join(" OR "));
+    const d = await mb(`/recording?query=${q}&limit=100`);
+    for (const r of d.recordings || []) for (const i of r.isrcs || []) {
+      if (!part.includes(i)) continue;
+      if (!mbids.has(i)) mbids.set(i, []);
+      mbids.get(i).push(r.id);
+    }
+    for (const i of part) if (!mbids.has(i)) { known.set(i, null); await cacheSet(`isrc:${i}`, null); }
+  }
+  for (const e of entries) {
+    if (isCancelled()) return;
+    let found = null;
+    for (const i of isrcsOf(e)) {
+      if (!known.has(i)) {
+        let v = null, failed = false;
+        for (const id of (mbids.get(i) || []).slice(0, 2)) {
+          // Une fiche en erreur ne fait pas échouer le reste du lot (ni n'est mise en cache).
+          const d = await mb(`/recording/${id}?inc=artist-rels+place-rels+work-rels`).catch(() => null);
+          if (!d) { failed = true; continue; }
+          const r = compactRecording(d);
+          if (r.hasData) { v = r; break; }
+        }
+        known.set(i, v);
+        if (v || !failed) await cacheSet(`isrc:${i}`, v);
+      }
+      if ((found = known.get(i))) break;
+    }
+    onEntry(e.id, found);
+  }
+}
+
 // Enrichit un enregistrement : premier ISRC qui donne des données.
 async function enrichEntry(entry) {
-  for (const t of entry.tracks.filter((x) => x.isrc).slice(0, 3)) {
-    if (!t.isrc) continue;
-    const r = await mbByIsrc(t.isrc);
-    if (r) return r;
-  }
-  return null;
+  let out = null;
+  await enrichEntries([entry], (_id, v) => { out = v; });
+  return out;
 }
 
 // --- Recherche d'œuvres tous compositeurs, époques (Open Opus) ------------------
@@ -795,14 +849,20 @@ chrome.runtime.onConnect.addListener((port) => {
   const done = new Set();
   let running = false;
 
+  // Par lots : les demandes prioritaires (résultats affichés) passent d'abord.
   async function pump() {
     if (running) return;
     running = true;
     while (queue.length && !closed) {
-      const e = queue.shift();
-      done.add(e.id);
-      try { send({ kind: "enrich", id: e.id, data: await enrichEntry(e) }); }
-      catch (err) { send({ kind: "enrich", id: e.id, data: null, error: String(err.message || err) }); }
+      const batch = queue.splice(0, ISRC_BATCH);
+      batch.forEach((e) => done.add(e.id));
+      const left = new Set(batch.map((e) => e.id));
+      try {
+        await enrichEntries(batch, (id, data) => { left.delete(id); send({ kind: "enrich", id, data }); }, () => closed);
+      } catch (err) {
+        // MusicBrainz injoignable : ces enregistrements restent sans détails.
+        for (const id of left) send({ kind: "enrich", id, data: null, error: String(err.message || err) });
+      }
     }
     running = false;
   }
@@ -823,4 +883,4 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 // Exposé pour les tests.
-self.__testWorks = { workSignature, matchesWork, normTitle, compactRecording, latinName, splitTrackTitle, analyseAlbum, getComposerIndex };
+self.__testWorks = { workSignature, matchesWork, normTitle, compactRecording, latinName, enrichEntries, splitTrackTitle, analyseAlbum, getComposerIndex };
