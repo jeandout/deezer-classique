@@ -1563,7 +1563,16 @@ window.__dzWorks = function createWorks(ctx) {
       recLine ? h("div", { class: "m rec" }, recLine) : "",
       team.map((t) => h("div", { class: "m" }, t)),
       rec === undefined ? h("div", { class: "muted small" }, "Recherche des détails d'enregistrement…") : rec === false ? h("div", { class: "muted small" }, "Pas de détails d'enregistrement dans MusicBrainz.") : "",
-      h("ol", { class: "w-tracks" }, (w.tracks || []).map((t) => h("li", {}, h("span", { class: "tt" }, movementTail(t.title)), h("span", { class: "td" }, fmtDur(t.duration || 0))))));
+      h("ol", { class: "w-tracks" }, (w.tracks || []).map((t, i) => {
+        const inner = [h("span", { class: "tt" }, movementTail(t.title)), h("span", { class: "td" }, fmtDur(t.duration || 0))];
+        // Application web : un titre se touche pour l'écouter à partir de lui (puis la
+        // suite de l'œuvre) dans le lecteur intégré, qui propose de l'ouvrir dans Deezer.
+        if (!ctx.play || !t.id) return h("li", {}, inner);
+        const album = { ...S.albumView?.album, id: S.albumView?.id };
+        const what = { ...trackPlay(w.tracks.slice(i), album, `${movementTail(t.title)} — ${w.title}`), trackId: String(t.id) };
+        return h("li", {}, h("button", { type: "button", class: "w-plain w-track", title: "Écouter ce titre", onclick: () => ctx.play(what) },
+          h("span", { class: "w-track-play", "aria-hidden": "true" }, "▶"), inner));
+      })));
   }
 
   // --- Catalogue d'un label ------------------------------------------------------

@@ -39,6 +39,7 @@
   const state = { prefs: { open: touch ? "app" : "web" } };
   const useApp = () => state.prefs.open === "app";
   const albumUrl = (id) => (useApp() ? `deezer://www.deezer.com/album/${id}` : `https://www.deezer.com/album/${id}`);
+  const trackUrl = (id) => (useApp() ? `deezer://www.deezer.com/track/${id}` : `https://www.deezer.com/track/${id}`);
 
   function setPref(k, v) {
     state.prefs[k] = v;
@@ -102,7 +103,7 @@
   function play(what) {
     if (!what?.ids?.length) return;
     playerTitle.textContent = what.title || "";
-    playerOpen.href = albumUrl(what.albumId || what.ids[0]);
+    playerOpen.href = what.trackId ? trackUrl(what.trackId) : albumUrl(what.albumId || what.ids[0]);
     if (useApp()) playerOpen.removeAttribute("target"); else playerOpen.target = "_blank";
     playerFrame.src = widgetUrl(what);
     player.hidden = false;
