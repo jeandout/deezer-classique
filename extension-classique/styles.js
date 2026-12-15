@@ -220,6 +220,10 @@ select option { background: var(--bg); color: var(--fg); }
 .w-tracks { margin: var(--sp-2xs) 0 0; padding-left: var(--sp-2xl); display: flex; flex-direction: column; gap: var(--sp-3xs); font-size: var(--fs-sm); color: var(--mut); }
 .w-tracks li { display: list-item; }
 .w-tracks .tt { color: var(--fg); }
+.w-track { display: flex; align-items: baseline; gap: var(--sp-xs); padding: var(--sp-2xs) 0; color: var(--mut); border-radius: var(--r-sm); }
+.w-track .tt { flex: 1; min-width: 0; }
+.w-track-play { flex: none; width: var(--sp-lg); color: var(--acc); font-size: var(--fs-xs); }
+.w-track:hover .tt { text-decoration: underline; }
 .w-tracks .td { margin-left: var(--sp-md); font-variant-numeric: tabular-nums; }
 .m.warn { color: var(--warn); }
 .m.rec { color: color-mix(in srgb, var(--acc) 55%, var(--mut)); }
