@@ -94,6 +94,34 @@
     if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
   }
 
+  // --- Extension Chrome (ordinateur) -----------------------------------------------
+  // Sur ordinateur, l'écoute complète se fait dans deezer.com : l'extension y ajoute
+  // le panneau Classique, dont le bouton ▶ lance le titre dans le lecteur de Deezer.
+  // On la propose tant qu'elle n'est pas installée (elle se signale sur ce site)
+  // et que la proposition n'a pas été fermée. Rien sur téléphone (pas d'extensions).
+  const hasExtension = () => !!document.documentElement.dataset.dzClassiqueExt;
+  const extHint = h("aside", { class: "web-ext", hidden: true, "aria-label": "Extension Chrome" });
+  function updateExtHint() {
+    const show = !touch && !hasExtension() && !state.prefs.extHintClosed;
+    extHint.hidden = !show;
+    if (!show) return extHint.replaceChildren();
+    let open = false;
+    const steps = h("ol", { class: "web-ext-steps", hidden: true },
+      h("li", {}, h("a", { href: "deezer-classique-extension.zip", download: "" }, "Téléchargez l'extension"), " et décompressez le fichier .zip."),
+      h("li", {}, "Dans Chrome, ouvrez ", h("code", {}, "chrome://extensions"), " et activez le « Mode développeur » (en haut à droite)."),
+      h("li", {}, "Cliquez sur « Charger l'extension non empaquetée » et choisissez le dossier décompressé."),
+      h("li", {}, "Ouvrez ", h("a", { href: "https://www.deezer.com/", target: "_blank", rel: "noopener" }, "deezer.com"),
+        " : le bouton « Classique », à droite, ouvre la même recherche, et ▶ y joue les titres en entier."));
+    extHint.replaceChildren(
+      h("div", { class: "web-ext-text" },
+        h("b", {}, "Écoute complète sur ordinateur : "),
+        "installez l'extension Classique pour Chrome. Elle ajoute cette recherche dans deezer.com, où ▶ lance directement le titre dans votre lecteur Deezer."),
+      h("div", { class: "web-ext-actions" },
+        h("button", { class: "btn primary", type: "button", onclick: () => { open = !open; steps.hidden = !open; } }, "Comment l'installer"),
+        h("button", { class: "btn", type: "button", onclick: () => { setPref("extHintClosed", true); updateExtHint(); } }, "Plus tard")),
+      steps);
+  }
+
   // --- Page ----------------------------------------------------------------------
   const worksEl = h("div", { class: "w-host" });
   const panel = h("main", { class: "panel open web" },
@@ -101,6 +129,7 @@
       h("div", { class: "head-title" },
         h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
           h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer")))),
+    extHint,
     worksEl);
   document.body.append(panel);
 
@@ -114,6 +143,7 @@
 
   call("getPrefs").catch(() => ({})).then((p) => {
     Object.assign(state.prefs, p || {});
+    updateExtHint();
     works = window.__dzWorks({
       h, call, norm, lang: () => "fr",
       albumUrl, albumTarget: useApp() ? null : "_blank",

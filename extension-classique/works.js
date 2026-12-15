@@ -1303,9 +1303,9 @@ window.__dzWorks = function createWorks(ctx) {
     return p === 0 ? "0 %" : `${p > 0 ? "+" : "−"}${Math.abs(p)} %`;
   };
 
-  // Bouton ▶ : écouter sans ouvrir la fiche. Dans l'application web, ctx.play
-  // ouvre dans Deezer le premier titre de l'œuvre quand on les connaît
-  // (« what »), sinon l'album ; dans l'extension, l'album s'ouvre dans Deezer.
+  // Bouton ▶ : écouter sans ouvrir la fiche. ctx.play reçoit le premier titre de
+  // l'œuvre quand on les connaît (« what »), sinon l'album : l'extension le lance
+  // dans le lecteur de deezer.com, l'application web l'ouvre dans Deezer.
   function playButton(id, big, what) {
     if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter dans Deezer", "aria-label": "Écouter dans Deezer",
       onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, window.__dzIcon("play"), big ? "Écouter" : "");
@@ -1580,7 +1580,7 @@ window.__dzWorks = function createWorks(ctx) {
       rec === undefined ? h("div", { class: "muted small" }, "Recherche des détails d'enregistrement…") : rec === false ? h("div", { class: "muted small" }, "Pas de détails d'enregistrement dans MusicBrainz.") : "",
       h("ol", { class: "w-tracks" }, (w.tracks || []).map((t, i) => {
         const inner = [h("span", { class: "tt" }, movementTail(t.title)), h("span", { class: "td" }, fmtDur(t.duration || 0))];
-        // Application web : un titre se touche pour l'ouvrir dans Deezer.
+        // Un titre se touche pour l'écouter dans Deezer.
         if (!ctx.play || !t.id) return h("li", {}, inner);
         const album = { ...S.albumView?.album, id: S.albumView?.id };
         const what = { ...trackPlay(w.tracks.slice(i), album, `${movementTail(t.title)} — ${w.title}`), trackId: String(t.id) };

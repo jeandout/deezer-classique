@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Deezer Classique",
-  "version": "0.13.10",
+  "version": "0.13.11",
   "description": "Recherche classique pour Deezer : compositeurs, œuvres, interprètes, tempo (Open Opus, MusicBrainz).",
   "permissions": [
     "storage",
@@ -28,6 +28,26 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.deezer.com/*"
+      ],
+      "js": [
+        "page-player.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://10h.jeandoutrebente.fr/*",
+        "https://jeandout.github.io/*"
+      ],
+      "js": [
+        "site-detect.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "action": {
