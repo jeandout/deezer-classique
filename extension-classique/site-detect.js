@@ -18,3 +18,36 @@ window.addEventListener("message", (e) => {
     reply({ ok: false, error: String(err.message || err) }); // extension rechargée : page à recharger
   }
 });
+
+// Cache unique : le site confie ses messages et ses « ports » au moteur de
+// l'extension (shim.js côté site). Messages du site : { source: "dz-classique-site",
+// cmd: "send" | "connect" | "port-post" | "port-disc", ... } ; réponses :
+// { source: "dz-classique-ext", kind: "reply" | "port-msg" | "port-disc", ... }.
+const toSite = (m) => window.postMessage({ source: "dz-classique-ext", ...m }, location.origin);
+const ports = new Map();
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (e.source !== window || m?.source !== "dz-classique-site") return;
+  try {
+    if (m.cmd === "send") {
+      chrome.runtime.sendMessage(m.msg, (res) => {
+        const err = chrome.runtime.lastError?.message;
+        toSite({ kind: "reply", rid: m.rid, res, error: err && !/message port closed/.test(err) ? err : undefined });
+      });
+    } else if (m.cmd === "connect") {
+      const port = chrome.runtime.connect({ name: m.name });
+      ports.set(m.portId, port);
+      port.onMessage.addListener((msg) => toSite({ kind: "port-msg", portId: m.portId, msg }));
+      port.onDisconnect.addListener(() => { ports.delete(m.portId); toSite({ kind: "port-disc", portId: m.portId }); });
+    } else if (m.cmd === "port-post") {
+      ports.get(m.portId)?.postMessage(m.msg);
+    } else if (m.cmd === "port-disc") {
+      ports.get(m.portId)?.disconnect();
+      ports.delete(m.portId);
+    }
+  } catch (err) {
+    // Extension rechargée ou désactivée : le site repasse sur son moteur local.
+    if (m.cmd === "send") toSite({ kind: "reply", rid: m.rid, error: String(err.message || err) });
+    else if (m.portId) toSite({ kind: "port-disc", portId: m.portId });
+  }
+});

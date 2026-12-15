@@ -6,6 +6,9 @@
 // - fetch vers api.deezer.com : passe par JSONP (l'API Deezer n'autorise pas
 //   les requêtes directes depuis une page web) ;
 // - importScripts : sans effet (les fichiers sont chargés par index.html).
+// Avec l'extension Chrome installée (même version que le site), messages et ports
+// partent vers l'extension (relais site-detect.js) : le site utilise alors son
+// moteur et son cache, un seul cache pour les deux. Sinon, moteur et cache locaux.
 (() => {
   const clone = (v) => (v === undefined ? v : structuredClone(v));
   const listeners = { message: [], connect: [] };
@@ -62,23 +65,73 @@
     return port;
   }
 
+  // --- Relais vers l'extension -------------------------------------------------------
+  const EXT_VERSION = "__EXT_VERSION__"; // version de l'extension publiée avec ce site (build-web.sh)
+  const extVersion = document.documentElement.dataset.dzClassiqueExt || null;
+  let useExt = !!extVersion && extVersion === EXT_VERSION;
+  window.__dzExt = { version: extVersion, expected: EXT_VERSION, shared: useExt };
+  const extPending = new Map(), extPorts = new Map();
+  let extSeq = 0;
+  const toExt = (m) => window.postMessage({ source: "dz-classique-site", ...m }, location.origin);
+  addEventListener("message", (e) => {
+    const m = e.data;
+    if (e.source !== window || m?.source !== "dz-classique-ext") return;
+    if (m.kind === "reply") { const f = extPending.get(m.rid); if (f) { extPending.delete(m.rid); f(m); } }
+    else if (m.kind === "port-msg") extPorts.get(m.portId)?.deliver(m.msg);
+    else if (m.kind === "port-disc") extPorts.get(m.portId)?.ended();
+  });
+  function extPort(name) {
+    const portId = ++extSeq, msgL = [], discL = [];
+    let closed = false;
+    const port = {
+      name,
+      postMessage(msg) { if (!closed) toExt({ cmd: "port-post", portId, msg }); },
+      disconnect() { if (closed) return; closed = true; extPorts.delete(portId); toExt({ cmd: "port-disc", portId }); },
+      onMessage: { addListener: (f) => msgL.push(f) },
+      onDisconnect: { addListener: (f) => discL.push(f) },
+      deliver: (m) => { if (!closed) msgL.forEach((f) => f(m)); },
+      ended: () => { if (closed) return; closed = true; extPorts.delete(portId); discL.forEach((f) => f()); },
+    };
+    extPorts.set(portId, port);
+    toExt({ cmd: "connect", portId, name });
+    return port;
+  }
+
   const runtime = {
     lastError: undefined,
     onMessage: { addListener: (f) => listeners.message.push(f) },
     onConnect: { addListener: (f) => listeners.connect.push(f) },
     sendMessage(msg, cb) {
+      if (useExt) {
+        const rid = ++extSeq;
+        extPending.set(rid, (r) => {
+          if (!r.error) return cb && cb(r.res);
+          // Extension injoignable (rechargée, désactivée) : on repasse en local.
+          console.warn("[Classique] extension injoignable, moteur local :", r.error);
+          useExt = window.__dzExt.shared = false;
+          localSend(msg, cb);
+        });
+        return toExt({ cmd: "send", rid, msg });
+      }
+      localSend(msg, cb);
+    },
+    connect({ name }) {
+      if (useExt) return extPort(name);
+      return localConnect(name);
+    },
+  };
+  function localSend(msg, cb) {
       let answered = false;
       const respond = (r) => { if (!answered) { answered = true; const c = clone(r); setTimeout(() => cb && cb(c), 0); } };
       const copy = clone(msg);
       setTimeout(() => { for (const f of listeners.message) f(copy, {}, respond); }, 0);
-    },
-    connect({ name }) {
+  }
+  function localConnect(name) {
       const a = makePort(name), b = makePort(name);
       a.other = b; b.other = a;
       setTimeout(() => listeners.connect.forEach((f) => f(b)), 0);
       return a;
-    },
-  };
+  }
 
   const shim = {
     runtime, storage,

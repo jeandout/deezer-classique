@@ -137,7 +137,23 @@
   // et que la proposition n'a pas été fermée. Rien sur téléphone (pas d'extensions).
   const hasExtension = () => !!document.documentElement.dataset.dzClassiqueExt;
   const extHint = h("aside", { class: "web-ext", hidden: true, "aria-label": "Extension Chrome" });
+  // Extension installée mais d'une autre version que le site : le cache n'est pas
+  // partagé (les deux moteurs doivent se comprendre), on propose la mise à jour.
+  const extOutdated = () => hasExtension() && window.__dzExt && !/^__/.test(window.__dzExt.expected)
+    && window.__dzExt.version !== window.__dzExt.expected;
   function updateExtHint() {
+    if (!touch && extOutdated() && state.prefs.extUpdateClosed !== window.__dzExt.expected) {
+      extHint.hidden = false;
+      return extHint.replaceChildren(
+        h("div", { class: "web-ext-text" },
+          h("b", {}, "Nouvelle version de l'extension : "),
+          `${window.__dzExt.expected} (installée : ${window.__dzExt.version}). `,
+          h("a", { href: "deezer-classique-extension.zip", download: "" }, "Téléchargez-la"),
+          ", remplacez le dossier de l'extension par son contenu, cliquez sur ↻ dans ", h("code", {}, "chrome://extensions"),
+          ", puis rechargez cette page. En attendant, le site garde son propre cache."),
+        h("div", { class: "web-ext-actions" },
+          h("button", { class: "btn", type: "button", onclick: () => { setPref("extUpdateClosed", window.__dzExt.expected); updateExtHint(); } }, "Plus tard")));
+    }
     const show = !touch && !hasExtension() && !state.prefs.extHintClosed;
     extHint.hidden = !show;
     if (!show) return extHint.replaceChildren();
