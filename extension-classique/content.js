@@ -138,6 +138,13 @@
     return done.then((m) => ({ ...m, id }));
   }
 
+  // État du lecteur (page-player.js) → extension → site Classique (télécommande).
+  addEventListener("message", (e) => {
+    const m = e.data;
+    if (e.source !== window || m?.source !== "dz-classique-player" || m.kind !== "state") return;
+    try { chrome.runtime.sendMessage({ type: "playerState", state: m.state }, () => void chrome.runtime.lastError); } catch {}
+  });
+
   // --- Ouverture / fermeture -----------------------------------------------
   function toggle(force) {
     state.open = force ?? !state.open;
@@ -147,6 +154,9 @@
   }
   chrome.runtime.onMessage.addListener((m, _sender, sendResponse) => {
     if (m.type === "toggle") toggle();
+    // Télécommande du site : commandes et demande d'état, vers page-player.js.
+    if (m.type === "control") window.postMessage({ source: "dz-classique", cmd: "control", action: m.action, value: m.value }, location.origin);
+    if (m.type === "requestState") window.postMessage({ source: "dz-classique", cmd: "state" }, location.origin);
     // ▶ sur le site Classique, relayé par l'extension (background.js).
     if (m.type === "play") {
       playTrack(String(m.albumId), m.trackId ? String(m.trackId) : null).then(sendResponse);

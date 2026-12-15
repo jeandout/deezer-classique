@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Deezer Classique",
-  "version": "0.13.15",
+  "version": "0.13.16",
   "description": "Recherche classique pour Deezer : compositeurs, œuvres, interprètes, tempo (Open Opus, MusicBrainz).",
   "permissions": [
     "storage",
@@ -12,7 +12,9 @@
     "https://api.deezer.com/*",
     "https://musicbrainz.org/*",
     "https://api.openopus.org/*",
-    "https://www.deezer.com/*"
+    "https://www.deezer.com/*",
+    "https://10h.jeandoutrebente.fr/*",
+    "https://jeandout.github.io/*"
   ],
   "background": {
     "service_worker": "background.js"

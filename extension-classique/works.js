@@ -14,6 +14,9 @@ window.__dzIcon = (() => {
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
     play: '<path fill="currentColor" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+    pause: '<rect x="14" y="3" width="5" height="18" rx="1" fill="currentColor"/><rect x="5" y="3" width="5" height="18" rx="1" fill="currentColor"/>',
+    "skip-back": '<path fill="currentColor" d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/>',
+    "skip-forward": '<path d="M21 4v16"/><path fill="currentColor" d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     "chevron-right": '<path d="m9 18 6-6-6-6"/>',
@@ -658,6 +661,7 @@ window.__dzWorks = function createWorks(ctx) {
       window.__dzIcon(ic, "w-tab-icon"), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
+      ctx.player || "", // télécommande du lecteur Deezer (site) : construite une fois, jamais déplacée
       h("div", { class: "w-searchbar", role: "search" }, input),
       h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
     return { root, input, view, tabs };

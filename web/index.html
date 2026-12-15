@@ -43,6 +43,32 @@
       background: var(--fg); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--sh-md); }
     .web-toast[hidden] { display: none; }
     .web-toast a { color: inherit; font-weight: var(--fw-bold); }
+    /* Télécommande du lecteur Deezer, sur le modèle de la barre de lecture de deezer.com */
+    .dz-rc { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: var(--sp-lg);
+      height: 72px; padding: 0 var(--sp-lg); border-top: 1px solid var(--line); background: var(--bg); font-family: Inter, var(--font); }
+    .dz-rc[hidden] { display: none; }
+    .dz-rc-item { display: flex; align-items: center; gap: var(--sp-md); min-width: 0; }
+    .dz-rc-cover { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: var(--r-xs); background: var(--bg3); }
+    .dz-rc-text { min-width: 0; }
+    .dz-rc-title { font-size: 15px; font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dz-rc-artist { font-size: var(--fs-sm); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dz-rc-center { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2xs); min-width: 0; }
+    .dz-rc-buttons { display: flex; align-items: center; gap: var(--sp-lg); }
+    .dz-rc-btn { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-round);
+      background: none; color: var(--fg); cursor: pointer; }
+    .dz-rc-btn .ico, .dz-rc-btn svg { width: 20px; height: 20px; }
+    .dz-rc-btn:hover { background: var(--bg2); }
+    .dz-rc-play { background: var(--acc); color: var(--on-acc); }
+    .dz-rc-play:hover { background: var(--acc); filter: brightness(1.08); }
+    .dz-rc-play .ico, .dz-rc-play svg { width: 16px; height: 16px; }
+    .dz-rc-progress { display: flex; align-items: center; gap: var(--sp-sm); width: 100%; max-width: 640px; }
+    .dz-rc-time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mut); min-width: 36px; text-align: center; }
+    .dz-rc-track { position: relative; flex: 1; height: 12px; cursor: pointer; }
+    .dz-rc-rail, .dz-rc-active { position: absolute; left: 0; top: 5px; height: 2px; border-radius: 1px; }
+    .dz-rc-rail { right: 0; background: var(--bg3); }
+    .dz-rc-active { background: var(--acc); }
+    .dz-rc-track:hover .dz-rc-rail, .dz-rc-track:hover .dz-rc-active { top: 4px; height: 4px; border-radius: 2px; }
+    @media (max-width: 760px) { .dz-rc { grid-template-columns: minmax(0, 1fr) auto; } .dz-rc-side { display: none; } .dz-rc-progress { display: none; } }
     .web-install { flex-basis: 100%; }
     .web-install:not(:empty) { margin-bottom: var(--sp-sm); }
     .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; }

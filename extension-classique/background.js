@@ -166,12 +166,44 @@ async function playInDeezer({ albumId, trackId }) {
   }
 }
 
+// --- Télécommande du site ------------------------------------------------------
+// L'onglet Deezer envoie l'état de son lecteur ; on le transmet aux onglets du
+// site Classique. Les commandes du site vont à l'onglet Deezer qui joue.
+const SITE_URLS = ["https://10h.jeandoutrebente.fr/*", "https://jeandout.github.io/*"];
+let player = { state: null, tabId: null };
+async function onPlayerState(msg, sender) {
+  player = { state: msg.state, tabId: sender?.tab?.id ?? player.tabId };
+  const tabs = await chrome.tabs.query({ url: SITE_URLS });
+  for (const t of tabs) chrome.tabs.sendMessage(t.id, { type: "playerState", state: msg.state }).catch(() => {});
+}
+async function playerTabId() {
+  if (player.tabId != null) {
+    try { await chrome.tabs.get(player.tabId); return player.tabId; } catch { player.tabId = null; }
+  }
+  const tabs = await chrome.tabs.query({ url: "https://www.deezer.com/*" });
+  return tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]?.id ?? null;
+}
+async function playerControl(msg) {
+  const id = await playerTabId();
+  if (id == null) throw new Error("Aucun onglet Deezer ouvert");
+  await chrome.tabs.sendMessage(id, { type: "control", action: msg.action, value: msg.value });
+}
+async function getPlayerState() {
+  const id = await playerTabId();
+  if (id == null) return null;
+  chrome.tabs.sendMessage(id, { type: "requestState" }).catch(() => {});
+  return player.state;
+}
+
 // --- Messages depuis le panneau ----------------------------------------------
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = {
     ...worksHandlers,
     ...labelsHandlers,
     playInDeezer: (m) => playInDeezer(m),
+    playerState: (m) => onPlayerState(m, _sender),
+    playerControl: (m) => playerControl(m),
+    getPlayerState: () => getPlayerState(),
     getPrefs: async () => (await chrome.storage.local.get("prefs")).prefs || {},
     setPrefs: async () => {
       const prefs = { ...((await chrome.storage.local.get("prefs")).prefs || {}), ...msg.prefs };
