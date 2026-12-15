@@ -61,6 +61,8 @@ function makeQueue(baseMs) {
   };
   return enqueue;
 }
+// Pages à prévenir quand MusicBrainz fait attendre (refus, nouvel essai plus tard).
+const mbWaitListeners = new Set();
 const mbQueue = makeQueue(1100); // MusicBrainz : 1 requête / seconde
 const dzQueue = makeQueue(110);  // Deezer : 50 requêtes / 5 secondes
 
@@ -87,6 +89,7 @@ async function getJson(queue, url, urgent = false, tries = 6) {
       const retryAfter = Number(res.headers.get("Retry-After"));
       const wait = retryAfter > 0 ? retryAfter * 1000 : backoff;
       queue.pause(wait);
+      if (queue === mbQueue) for (const f of mbWaitListeners) f(Date.now() + wait);
       await sleep(wait);
       continue;
     }

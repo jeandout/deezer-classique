@@ -377,7 +377,8 @@ window.__dzWorks = function createWorks(ctx) {
       if (m.kind === "entries") for (const e of m.entries) entries.set(e.id, e);
       else if (m.kind === "progress") S.progress = m;
       else if (m.kind === "done") { S.done = true; S.cachedAt = m.cached ? m.t : null; }
-      else if (m.kind === "enrich") { enrich.set(m.id, m.data); cards.delete(m.id); }
+      else if (m.kind === "enrich") { enrich.set(m.id, m.data); cards.delete(m.id); S.mbWait = 0; }
+      else if (m.kind === "mbwait") S.mbWait = m.until;
       else if (m.kind === "error") S.error = m.error;
       schedule();
     });
@@ -1214,7 +1215,9 @@ window.__dzWorks = function createWorks(ctx) {
       ? `Recherche sur Deezer… ${p ? (p.phase === "deezer" ? "pistes" : `albums ${p.done}/${p.total}`) : ""}`
       : `${all.length} enregistrement${all.length > 1 ? "s" : ""} sur Deezer`;
     const mbLine = S.done && all.length
-      ? (S.enrich.size < all.length ? ` · détails MusicBrainz ${S.enrich.size}/${all.length} (${nMb} trouvés)` : ` · détails MusicBrainz pour ${nMb} sur ${all.length}`)
+      ? (S.enrich.size < all.length
+        ? ` · détails MusicBrainz ${S.enrich.size}/${all.length} (${nMb} trouvés)${S.mbWait ? " · MusicBrainz refuse les requêtes pour l'instant, reprise automatique" : ""}`
+        : ` · détails MusicBrainz pour ${nMb} sur ${all.length}`)
       : "";
     const bar = h("div", { class: "bar" }, h("div"));
     const frac = !S.done ? (p ? p.done / Math.max(1, p.total) : 0) : S.enrich.size / Math.max(1, all.length);
