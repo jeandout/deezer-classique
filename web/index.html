@@ -38,6 +38,11 @@
     .web-ext-steps li { margin: var(--sp-2xs) 0; }
     .web-ext a { color: var(--link); }
     .web-ext code { font-size: var(--fs-xs); background: var(--bg2); padding: 1px var(--sp-2xs); border-radius: var(--r-xs); }
+    .web-toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+      max-width: min(560px, calc(100vw - 2 * var(--sp-lg))); padding: var(--sp-sm) var(--sp-lg); border-radius: var(--r-pill);
+      background: var(--fg); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--sh-md); }
+    .web-toast[hidden] { display: none; }
+    .web-toast a { color: inherit; font-weight: var(--fw-bold); }
     .web-install { flex-basis: 100%; }
     .web-install:not(:empty) { margin-bottom: var(--sp-sm); }
     .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; }

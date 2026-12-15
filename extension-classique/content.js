@@ -115,6 +115,14 @@
     if (!what?.ids?.length) return;
     const albumId = String(what.albumId || what.ids[0]);
     const trackId = what.type === "tracks" ? String(what.trackId || what.ids[0]) : null;
+    playTrack(albumId, trackId).then((m) => {
+      if (m.ok) return;
+      console.warn("[Deezer Classique] lecture impossible :", m.error);
+      if (m.id === playSeq) openAlbum(albumId);
+    });
+  }
+  // Demande à page-player.js de lancer le titre ; résultat { ok, error, id }.
+  function playTrack(albumId, trackId) {
     const id = ++playSeq;
     const done = new Promise((resolve) => {
       const onMsg = (e) => {
@@ -127,11 +135,7 @@
       setTimeout(() => { removeEventListener("message", onMsg); resolve({ ok: false, error: "délai dépassé" }); }, 20000);
     });
     window.postMessage({ source: "dz-classique", cmd: "play", id, albumId, trackId }, location.origin);
-    done.then((m) => {
-      if (m.ok) return;
-      console.warn("[Deezer Classique] lecture impossible :", m.error);
-      if (id === playSeq) openAlbum(albumId);
-    });
+    return done.then((m) => ({ ...m, id }));
   }
 
   // --- Ouverture / fermeture -----------------------------------------------
@@ -141,7 +145,14 @@
     tabs.classList.toggle("hidden", state.open);
     if (state.open) { syncTheme(); placePanel(); render(); }
   }
-  chrome.runtime.onMessage.addListener((m) => { if (m.type === "toggle") toggle(); });
+  chrome.runtime.onMessage.addListener((m, _sender, sendResponse) => {
+    if (m.type === "toggle") toggle();
+    // ▶ sur le site Classique, relayé par l'extension (background.js).
+    if (m.type === "play") {
+      playTrack(String(m.albumId), m.trackId ? String(m.trackId) : null).then(sendResponse);
+      return true;
+    }
+  });
 
   // --- Rendu ---------------------------------------------------------------
   let works = null;
