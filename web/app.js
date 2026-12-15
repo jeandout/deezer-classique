@@ -113,7 +113,9 @@
   const worksEl = h("div", { class: "w-host" });
   const panel = h("main", { class: "panel open web" },
     h("header", { class: "head" },
-      h("div", { class: "head-title" }, h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer"))),
+      h("div", { class: "head-title" },
+        h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
+          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer")))),
     worksEl);
   document.body.append(panel);
 

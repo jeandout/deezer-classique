@@ -97,6 +97,15 @@ window.__dzWorks = function createWorks(ctx) {
 
   function goHome() { go("home", { tab: "home" }); }
 
+  // Clic sur le titre de l'application : retour à la première page dans son état
+  // initial (recherche vidée, choix de l'accueil effacés, haut de page).
+  function goStart() {
+    if (shell && document.activeElement === shell.input) shell.input.blur();
+    Object.assign(S, { q: "", results: null, workHits: null, artistHits: null, labelHits: null, pick: { ...PICK_NONE } });
+    builtKey = ""; // reconstruit l'accueil même s'il est déjà affiché : défilement remis en haut
+    go("home", { tab: "home" });
+  }
+
   function goBack() {
     const snap = backStack.pop();
     if (!snap) return go("home", {}, { push: false });
@@ -596,14 +605,28 @@ window.__dzWorks = function createWorks(ctx) {
   // Coque commune à toutes les pages, construite une fois : la page au milieu,
   // puis en bas la barre de recherche et la barre de menu (œuvres, compositeurs,
   // époques, labels), toujours visibles.
-  const TABS = [["home", "Œuvres", "♫"], ["composers", "Compositeurs", "♟"], ["epochs", "Époques", "⏳"], ["labels", "Labels", "◉"]];
+  // Icônes Lucide (licence ISC, lucide.dev) : trait fin monochrome qui prend la
+  // couleur du texte (currentColor), donc grises au repos et de la couleur
+  // d'accent sur l'onglet actif.
+  const ICONS = {
+    music: '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>',
+    feather: '<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/>',
+    hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+    disc: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
+  };
+  function icon(name) {
+    const span = h("span", { class: "w-tab-icon", "aria-hidden": "true" });
+    span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+    return span;
+  }
+  const TABS = [["home", "Œuvres", "music"], ["composers", "Compositeurs", "feather"], ["epochs", "Époques", "hourglass"], ["labels", "Labels", "disc"]];
   let shell = null;
   function buildShell() {
     const input = h("input", { type: "search", class: "w-search", enterkeyhint: "search", "aria-label": "Rechercher",
       placeholder: "Compositeur, œuvre, interprète, label…", value: S.q, oninput: (e) => onBarSearch(e.target.value) });
     const view = h("div", { class: "w-view" });
-    const tabs = TABS.map(([id, label, icon]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
-      h("span", { class: "w-tab-icon", "aria-hidden": "true" }, icon), h("span", { class: "w-tab-label" }, label)));
+    const tabs = TABS.map(([id, label, ic]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
+      icon(ic), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
       ctx.player || "", // lecteur intégré (application web) : construit une fois, jamais déplacé
@@ -1921,7 +1944,7 @@ window.__dzWorks = function createWorks(ctx) {
 
   return {
     render,
-    reset: () => go("home", { tab: "home" }),
+    reset: goStart,
     get view() { return S.view; },
   };
 };
