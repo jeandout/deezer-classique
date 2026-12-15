@@ -464,12 +464,23 @@ async function isrcCached(isrc) {
 // que MusicBrainz connaît. onEntry(id, data) est appelé dès qu'un
 // enregistrement est réglé.
 const ISRC_BATCH = 25;
+// Enregistrements traités ensemble (3 ISRC au plus chacun : une recherche par lot),
+// assez peu pour que les premiers détails arrivent vite.
+const ENTRY_BATCH = 8;
 async function enrichEntries(entries, onEntry, isCancelled = () => false) {
   const isrcsOf = (e) => [...new Set(e.tracks.filter((t) => t.isrc).map((t) => t.isrc))].slice(0, 3);
   const known = new Map();
   for (const e of entries) for (const i of isrcsOf(e)) {
     if (!known.has(i)) { const v = await isrcCached(i); if (v !== undefined) known.set(i, v); }
   }
+  // Ce que le cache règle déjà s'affiche tout de suite, sans attendre le réseau.
+  const settled = new Set();
+  for (const e of entries) {
+    const list = isrcsOf(e);
+    const hit = list.map((i) => known.get(i)).find(Boolean);
+    if (hit || list.every((i) => known.has(i))) { settled.add(e.id); onEntry(e.id, hit || null); }
+  }
+  entries = entries.filter((e) => !settled.has(e.id));
   // Recherche groupée des ISRC inconnus : ISRC -> identifiants MusicBrainz.
   const todo = [...new Set(entries.flatMap(isrcsOf))].filter((i) => !known.has(i));
   const mbids = new Map();
@@ -848,13 +859,17 @@ chrome.runtime.onConnect.addListener((port) => {
   let queue = [];
   const done = new Set();
   let running = false;
+  // MusicBrainz refuse les requêtes : la page l'indique au lieu de sembler figée.
+  const onMbWait = (until) => send({ kind: "mbwait", until });
+  mbWaitListeners.add(onMbWait);
+  port.onDisconnect.addListener(() => mbWaitListeners.delete(onMbWait));
 
   // Par lots : les demandes prioritaires (résultats affichés) passent d'abord.
   async function pump() {
     if (running) return;
     running = true;
     while (queue.length && !closed) {
-      const batch = queue.splice(0, ISRC_BATCH);
+      const batch = queue.splice(0, ENTRY_BATCH);
       batch.forEach((e) => done.add(e.id));
       const left = new Set(batch.map((e) => e.id));
       try {
