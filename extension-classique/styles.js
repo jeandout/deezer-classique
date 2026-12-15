@@ -49,7 +49,7 @@ window.__dzClassiqueCSS = `
 .tab:hover { filter: brightness(1.08); }
 .tab.hidden { display: none; }
 .tab-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel { position: fixed; top: 0; right: 0; bottom: var(--player, 0px); z-index: 2147483647; width: min(1280px, calc(100vw - 24px));
+.panel { position: fixed; top: 0; right: 0; left: 0; bottom: var(--player, 0px); z-index: 2147483647; /* toute la largeur de la fenêtre */
   display: none; flex-direction: column; background: var(--bg); color: var(--fg);
   font-size: var(--fs-md); line-height: var(--lh); border-left: 1px solid var(--line); box-shadow: var(--sh-lg); }
 .panel.open { display: flex; }

@@ -88,10 +88,46 @@
   // ▶ ouvre le titre (le premier de l'œuvre, ou celui choisi) ou l'album dans
   // l'appli Deezer ou sur deezer.com, où l'écoute est complète. (Le lecteur
   // intégré de Deezer, limité à 30 s quand le navigateur bloque sa session, a été retiré.)
+  // Sur ordinateur avec l'extension Chrome, ▶ envoie le titre à l'onglet deezer.com
+  // (ouvert en arrière-plan s'il n'y en a pas), qui le lance : on reste ici.
+  let playSeq = 0;
   function play(what) {
     if (!what?.ids?.length) return;
-    const url = what.type === "tracks" ? trackUrl(what.trackId || what.ids[0]) : albumUrl(what.albumId || what.ids[0]);
+    const albumId = String(what.albumId || what.ids[0]);
+    const trackId = what.type === "tracks" ? String(what.trackId || what.ids[0]) : null;
+    const url = trackId ? trackUrl(trackId) : albumUrl(albumId);
+    if (!useApp() && hasExtension()) return playViaExtension(albumId, trackId, url, what.title);
     if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
+  }
+  function playViaExtension(albumId, trackId, url, title) {
+    const id = ++playSeq;
+    toast(`Lancement dans Deezer${title ? ` : ${title}` : ""}…`);
+    const onMsg = (e) => {
+      const m = e.data;
+      if (e.source !== window || m?.source !== "dz-classique-ext" || m.id !== id) return;
+      removeEventListener("message", onMsg);
+      clearTimeout(timer);
+      if (id !== playSeq) return;
+      if (m.ok) toast(`Lecture dans l'onglet Deezer${title ? ` : ${title}` : ""}`, 3000);
+      else fail(m.error);
+    };
+    const fail = (err) => {
+      console.warn("[Classique] lecture via l'extension impossible :", err);
+      toast(["Impossible de lancer le titre dans Deezer. ",
+        h("a", { href: url, target: "_blank", rel: "noopener", onclick: () => toast(null) }, "L'ouvrir dans un nouvel onglet")], 10000);
+    };
+    const timer = setTimeout(() => { removeEventListener("message", onMsg); if (id === playSeq) fail("délai dépassé"); }, 30000);
+    addEventListener("message", onMsg);
+    window.postMessage({ source: "dz-classique-site", cmd: "play", id, albumId, trackId }, location.origin);
+  }
+  // Petit message en bas de page (null pour l'effacer).
+  const toastEl = h("div", { class: "web-toast", role: "status", hidden: true });
+  let toastTimer = null;
+  function toast(content, ms = 0) {
+    clearTimeout(toastTimer);
+    toastEl.hidden = !content;
+    toastEl.replaceChildren(...(content ? [].concat(content) : []));
+    if (content && ms) toastTimer = setTimeout(() => { toastEl.hidden = true; }, ms);
   }
 
   // --- Extension Chrome (ordinateur) -----------------------------------------------
@@ -131,7 +167,7 @@
           h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer")))),
     extHint,
     worksEl);
-  document.body.append(panel);
+  document.body.append(panel, toastEl);
 
   let works = null, pending = false;
   function render() { works.render(worksEl); }

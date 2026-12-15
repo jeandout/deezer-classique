@@ -139,11 +139,39 @@ function norm(s) {
 // --- Mode Œuvres -------------------------------------------------------------
 importScripts("bg-works.js", "bg-labels.js");
 
+// --- Écouter depuis le site Classique ------------------------------------------
+// ▶ sur le site (application web) : le titre est envoyé à l'onglet deezer.com
+// déjà ouvert (le plus récent), qui le lance dans son lecteur ; sans onglet
+// Deezer, on en ouvre un en arrière-plan. On reste sur le site.
+async function deezerTab(albumId) {
+  const tabs = await chrome.tabs.query({ url: "https://www.deezer.com/*" });
+  if (tabs.length) return tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+  return chrome.tabs.create({ url: `https://www.deezer.com/fr/album/${albumId}`, active: false });
+}
+async function playInDeezer({ albumId, trackId }) {
+  const tab = await deezerTab(albumId);
+  // Le panneau (content.js) répond dès qu'il est chargé ; dans un onglet qui
+  // vient de s'ouvrir, on réessaie le temps que la page arrive.
+  const t0 = Date.now();
+  for (;;) {
+    try {
+      const res = await chrome.tabs.sendMessage(tab.id, { type: "play", albumId, trackId });
+      if (res?.ok) return { tabId: tab.id };
+      throw new Error(res?.error || "Lecture impossible");
+    } catch (e) {
+      const notReady = /Receiving end does not exist|Could not establish connection/.test(String(e.message));
+      if (!notReady || Date.now() - t0 > 20000) throw e;
+      await sleep(500);
+    }
+  }
+}
+
 // --- Messages depuis le panneau ----------------------------------------------
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = {
     ...worksHandlers,
     ...labelsHandlers,
+    playInDeezer: (m) => playInDeezer(m),
     getPrefs: async () => (await chrome.storage.local.get("prefs")).prefs || {},
     setPrefs: async () => {
       const prefs = { ...((await chrome.storage.local.get("prefs")).prefs || {}), ...msg.prefs };
