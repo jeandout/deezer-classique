@@ -606,6 +606,7 @@ window.__dzWorks = function createWorks(ctx) {
       h("span", { class: "w-tab-icon", "aria-hidden": "true" }, icon), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
+      ctx.player || "", // lecteur intégré (application web) : construit une fois, jamais déplacé
       h("div", { class: "w-searchbar", role: "search" }, input),
       h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
     return { root, input, view, tabs };
@@ -1264,11 +1265,22 @@ window.__dzWorks = function createWorks(ctx) {
     return p === 0 ? "0 %" : `${p > 0 ? "+" : "−"}${Math.abs(p)} %`;
   };
 
-  // Bouton ▶ : écouter l'album dans Deezer (sans ouvrir la fiche).
-  function playButton(id, big) {
+  // Bouton ▶ : écouter sans ouvrir la fiche. Dans l'application web, le lecteur
+  // Deezer intégré en bas de page (ctx.play) joue les pistes de l'œuvre quand on
+  // les connaît (« what »), sinon l'album ; dans l'extension, l'album s'ouvre dans Deezer.
+  function playButton(id, big, what) {
+    if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter", "aria-label": "Écouter",
+      onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, big ? "▶  Écouter" : "▶");
     return h("a", { class: `w-play${big ? " big" : ""}`, href: ctx.albumUrl(id), target: ctx.albumTarget || null, rel: ctx.albumTarget ? "noopener" : null,
       title: "Écouter sur Deezer", "aria-label": "Écouter sur Deezer",
       onclick: (ev) => { ev.stopPropagation(); openAlbum(id, ev); } }, big ? "▶  Écouter sur Deezer" : "▶");
+  }
+
+  // Ce que le lecteur intégré doit jouer : les pistes d'une œuvre sur un album.
+  function trackPlay(tracks, a, title) {
+    const ids = (tracks || []).map((t) => t.id).filter(Boolean).map(String);
+    if (!ids.length) return null;
+    return { type: "tracks", ids, albumId: String(a.id), title: [title, a.title].filter(Boolean).join(" — ") };
   }
 
   function cardFor({ e, d }) {
@@ -1290,7 +1302,7 @@ window.__dzWorks = function createWorks(ctx) {
     const rec = d.mb ? [d.mb.live ? "Live" : "", d.mb.place ? d.mb.place.name : "", d.mb.engineers.length ? `ing. ${d.mb.engineers.join(", ")}` : ""].filter(Boolean).join(" · ") : "";
     const el = h("div", { class: "item", role: "button", tabindex: "0", title: `${a.title}\n${a.contributors.join(", ")}\n(cliquez pour la fiche de l'album)`,
       onclick: () => openAlbumDetail(a.id, a), onkeydown: (ev) => { if (ev.key === "Enter") openAlbumDetail(a.id, a); } },
-      h("div", { class: "cover" }, cover, playButton(a.id), e.suspect?.length
+      h("div", { class: "cover" }, cover, playButton(a.id, false, trackPlay(e.tracks, a, S.work?.title)), e.suspect?.length
         ? h("span", { class: "w-badge warn", title: `Album douteux : ${e.suspect.join(" · ")}` }, "Douteux")
         : d.version[0] !== "Œuvre complète" ? h("span", { class: "w-badge" }, d.version[0] === "Extrait" ? `Extrait (${e.tracks.length}/${modeTracks})` : "Arrangement") : ""),
       h("div", { class: "t" }, a.title),
@@ -1486,7 +1498,7 @@ window.__dzWorks = function createWorks(ctx) {
           h("h2", {}, a.title || "…"),
           h("div", { class: "muted" }, y, a.label ? [" · Label : ", h("button", { class: "link", title: "Voir tous les albums de ce label", onclick: () => openLabelFromAlbum(a) }, a.label)] : "",
             [V.nbTracks ? `${V.nbTracks} pistes` : "", V.totalDuration ? fmtDur(V.totalDuration) : ""].filter(Boolean).map((x) => ` · ${x}`).join("")),
-          playButton(V.id, true),
+          playButton(V.id, true, { type: "album", ids: [String(V.id)], albumId: String(V.id), title: a.title }),
           peopleRow("Soliste", [...roles.soloists].map(([n, inst]) => person(n, inst))),
           peopleRow("Chef", [...roles.conductors].map((n) => person(n))),
           peopleRow("Orchestre / ensemble", [...roles.ensembles].map((n) => person(n))),
@@ -1521,7 +1533,9 @@ window.__dzWorks = function createWorks(ctx) {
       ...rec.soloists.map((x) => [x.name, x.instrument]), ...rec.conductors.map((x) => [x, "direction"]), ...rec.ensembles.map((x) => [x, ""]),
     ] : [];
     return h("section", { class: "w-work-block" },
-      h("div", { class: "w-work-title" }, comp, comp ? h("span", { class: "muted" }, " — ") : "", title),
+      h("div", { class: "w-work-title" }, comp, comp ? h("span", { class: "muted" }, " — ") : "", title,
+        ctx.play && w.tracks?.length ? h("button", { type: "button", class: "btn w-work-play", title: "Écouter cette œuvre",
+          onclick: () => ctx.play(trackPlay(w.tracks, { ...S.albumView?.album, id: S.albumView?.id }, w.title)) }, "▶ Écouter") : ""),
       performers.length ? h("div", { class: "chips" }, performers.map(([n, role]) => h("button", { class: "chip", onclick: () => openArtistByName(n) }, n, role ? h("span", { class: "muted" }, ` · ${role}`) : ""))) : "",
       recLine ? h("div", { class: "m rec" }, recLine) : "",
       team.map((t) => h("div", { class: "m" }, t)),
