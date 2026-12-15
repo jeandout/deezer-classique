@@ -33,7 +33,7 @@ jobs:
       - name: Construire la base des œuvres
         run: |
           node scripts/build-index.mjs _site/data/works-index.json \
-            || curl -fsSL --create-dirs -o _site/data/works-index.json https://jeandout.github.io/deezer-classique/data/works-index.json \
+            || curl -fsSL --create-dirs -o _site/data/works-index.json https://10h.jeandoutrebente.fr/data/works-index.json \
             || echo "Base des œuvres non publiée : l'application la construira elle-même"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
