@@ -39,6 +39,7 @@
   const state = { prefs: { open: touch ? "app" : "web" } };
   const useApp = () => state.prefs.open === "app";
   const albumUrl = (id) => (useApp() ? `deezer://www.deezer.com/album/${id}` : `https://www.deezer.com/album/${id}`);
+  const trackUrl = (id) => (useApp() ? `deezer://www.deezer.com/track/${id}` : `https://www.deezer.com/track/${id}`);
 
   function setPref(k, v) {
     state.prefs[k] = v;
@@ -102,7 +103,7 @@
   function play(what) {
     if (!what?.ids?.length) return;
     playerTitle.textContent = what.title || "";
-    playerOpen.href = albumUrl(what.albumId || what.ids[0]);
+    playerOpen.href = what.trackId ? trackUrl(what.trackId) : albumUrl(what.albumId || what.ids[0]);
     if (useApp()) playerOpen.removeAttribute("target"); else playerOpen.target = "_blank";
     playerFrame.src = widgetUrl(what);
     player.hidden = false;
@@ -112,7 +113,9 @@
   const worksEl = h("div", { class: "w-host" });
   const panel = h("main", { class: "panel open web" },
     h("header", { class: "head" },
-      h("div", { class: "head-title" }, h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer"))),
+      h("div", { class: "head-title" },
+        h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
+          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer")))),
     worksEl);
   document.body.append(panel);
 

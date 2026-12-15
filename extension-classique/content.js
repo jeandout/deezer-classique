@@ -134,7 +134,7 @@
 
   function header() {
     return h("header", { class: "head" },
-      h("div", { class: "head-title" }, "🎼 Deezer Classique"),
+      h("div", { class: "head-title" }, h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => getWorks().reset() }, "🎼 Deezer Classique")),
       h("button", { class: "icon-btn", title: "Fermer (Échap)", onclick: () => toggle(false) }, "✕"));
   }
 

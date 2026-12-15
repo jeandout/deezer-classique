@@ -55,6 +55,8 @@ window.__dzClassiqueCSS = `
 .panel.open { display: flex; }
 .head { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-lg) var(--sp-xl); }
 .head-title { flex: 1; font-weight: var(--fw-bold); font-size: var(--fs-2xl); letter-spacing: var(--tracking-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-home { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-home:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: var(--r-sm); }
 .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; background: none; border: 0; color: var(--fg);
   font-size: var(--fs-xl); cursor: pointer; border-radius: var(--r-round); }
 .icon-btn:hover { background: var(--bg2); }
@@ -220,6 +222,10 @@ select option { background: var(--bg); color: var(--fg); }
 .w-tracks { margin: var(--sp-2xs) 0 0; padding-left: var(--sp-2xl); display: flex; flex-direction: column; gap: var(--sp-3xs); font-size: var(--fs-sm); color: var(--mut); }
 .w-tracks li { display: list-item; }
 .w-tracks .tt { color: var(--fg); }
+.w-track { display: flex; align-items: baseline; gap: var(--sp-xs); padding: var(--sp-2xs) 0; color: var(--mut); border-radius: var(--r-sm); }
+.w-track .tt { flex: 1; min-width: 0; }
+.w-track-play { flex: none; width: var(--sp-lg); color: var(--acc); font-size: var(--fs-xs); }
+.w-track:hover .tt { text-decoration: underline; }
 .w-tracks .td { margin-left: var(--sp-md); font-variant-numeric: tabular-nums; }
 .m.warn { color: var(--warn); }
 .m.rec { color: color-mix(in srgb, var(--acc) 55%, var(--mut)); }
@@ -250,7 +256,8 @@ input.w-search { width: 100%; height: var(--ctl-lg); font-size: var(--fs-lg); pa
 .w-nav { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--bg); }
 .w-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3xs); padding: var(--sp-sm) var(--sp-2xs) var(--sp-md); border: 0; background: none;
   color: var(--mut); font-size: var(--fs-xs); font-weight: var(--fw-medium); cursor: pointer; }
-.w-tab-icon { font-size: var(--fs-xl); line-height: 1; }
+.w-tab-icon { display: flex; width: var(--fs-2xl); height: var(--fs-2xl); line-height: 1; }
+.w-tab-icon svg { width: 100%; height: 100%; }
 .w-tab:hover { color: var(--fg); }
 .w-tab.on { color: var(--acc); }
 /* Écran étroit (téléphone, fenêtre réduite) : filtres dans un panneau glissant */
