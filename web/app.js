@@ -36,7 +36,9 @@
   // Sur téléphone : directement dans l'appli Deezer (lien deezer://) ;
   // sur ordinateur : deezer.com dans un nouvel onglet. Réglable sur l'accueil.
   const touch = matchMedia("(pointer: coarse)").matches;
-  const state = { prefs: { open: touch ? "app" : "web" } };
+  // « listen » : ce que fait ▶. Lecteur intégré (complet seulement si le navigateur
+  // lui laisse voir la session Deezer) ou Deezer lui-même (écoute complète).
+  const state = { prefs: { open: touch ? "app" : "web", listen: touch ? "deezer" : "player" } };
   const useApp = () => state.prefs.open === "app";
   const albumUrl = (id) => (useApp() ? `deezer://www.deezer.com/album/${id}` : `https://www.deezer.com/album/${id}`);
   const trackUrl = (id) => (useApp() ? `deezer://www.deezer.com/track/${id}` : `https://www.deezer.com/track/${id}`);
@@ -79,6 +81,10 @@
     h("span", { class: "select" }, h("select", { onchange: (e) => { setPref("open", e.target.value); location.reload(); } },
       h("option", { value: "app", selected: useApp() }, "l'appli Deezer"),
       h("option", { value: "web", selected: !useApp() }, "deezer.com (navigateur)"))),
+    h("div", { class: "web-listen" }, "Le bouton ▶ joue dans ",
+      h("span", { class: "select" }, h("select", { onchange: (e) => setPref("listen", e.target.value) },
+        h("option", { value: "player", selected: state.prefs.listen !== "deezer" }, "le lecteur intégré"),
+        h("option", { value: "deezer", selected: state.prefs.listen === "deezer" }, "Deezer (écoute complète)")))),
     h("div", { class: "web-about" },
       "Projet personnel, non affilié à Deezer. Données : ",
       h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
@@ -102,6 +108,13 @@
   const widgetUrl = ({ type, ids }) => `https://widget.deezer.com/widget/auto/${type}/${ids.join(",")}?tracklist=true&autoplay=true`;
   function play(what) {
     if (!what?.ids?.length) return;
+    // Réglage « Deezer » : on ouvre le titre (le premier de l'œuvre) ou l'album
+    // directement dans l'appli ou sur deezer.com, où l'écoute est complète.
+    if (state.prefs.listen === "deezer") {
+      const url = what.type === "tracks" ? trackUrl(what.trackId || what.ids[0]) : albumUrl(what.albumId || what.ids[0]);
+      if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
+      return;
+    }
     playerTitle.textContent = what.title || "";
     playerOpen.href = what.trackId ? trackUrl(what.trackId) : albumUrl(what.albumId || what.ids[0]);
     if (useApp()) playerOpen.removeAttribute("target"); else playerOpen.target = "_blank";
