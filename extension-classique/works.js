@@ -1,6 +1,28 @@
 // Mode « Œuvres » (interface) : compositeur → œuvres → enregistrements
 // disponibles sur Deezer, avec filtres à facettes. Chargé avant content.js,
 // qui appelle window.__dzWorks(ctx) pour créer le mode.
+// Icônes Lucide (licence ISC, lucide.dev), partagées avec app.js : trait fin
+// monochrome qui prend la couleur du texte (currentColor). Toute nouvelle icône
+// vient de Lucide, jamais d'un emoji.
+window.__dzIcon = (() => {
+  const ICONS = {
+    music: '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>',
+    feather: '<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/>',
+    hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+    disc: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
+    "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  };
+  // Renvoie un <span class="ico …"> contenant l'icône (taille réglée en CSS).
+  return (name, cls = "") => {
+    const span = document.createElement("span");
+    span.className = `ico ${cls}`.trim();
+    span.setAttribute("aria-hidden", "true");
+    span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+    return span;
+  };
+})();
+
 window.__dzWorks = function createWorks(ctx) {
   const { h, call, norm, openAlbum, schedule } = ctx;
   const PAGE = 48;
@@ -605,20 +627,6 @@ window.__dzWorks = function createWorks(ctx) {
   // Coque commune à toutes les pages, construite une fois : la page au milieu,
   // puis en bas la barre de recherche et la barre de menu (œuvres, compositeurs,
   // époques, labels), toujours visibles.
-  // Icônes Lucide (licence ISC, lucide.dev) : trait fin monochrome qui prend la
-  // couleur du texte (currentColor), donc grises au repos et de la couleur
-  // d'accent sur l'onglet actif.
-  const ICONS = {
-    music: '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>',
-    feather: '<path d="M14.086 18.412A2 2 0 0 1 12.67 19H5v-7.672a2 2 0 0 1 .586-1.414L11.75 3.75a6 6 0 1 1 8.49 8.49z"/><path d="M16 8 2 22"/><path d="M17.488 15H9"/>',
-    hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
-    disc: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
-  };
-  function icon(name) {
-    const span = h("span", { class: "w-tab-icon", "aria-hidden": "true" });
-    span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
-    return span;
-  }
   const TABS = [["home", "Œuvres", "music"], ["composers", "Compositeurs", "feather"], ["epochs", "Époques", "hourglass"], ["labels", "Labels", "disc"]];
   let shell = null;
   function buildShell() {
@@ -626,7 +634,7 @@ window.__dzWorks = function createWorks(ctx) {
       placeholder: "Compositeur, œuvre, interprète, label…", value: S.q, oninput: (e) => onBarSearch(e.target.value) });
     const view = h("div", { class: "w-view" });
     const tabs = TABS.map(([id, label, ic]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
-      icon(ic), h("span", { class: "w-tab-label" }, label)));
+      window.__dzIcon(ic, "w-tab-icon"), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
       ctx.player || "", // lecteur intégré (application web) : construit une fois, jamais déplacé
@@ -822,7 +830,7 @@ window.__dzWorks = function createWorks(ctx) {
         h("span", { class: "small" }, h("span", { class: "muted" }, INDEX ? `${total} œuvre${total > 1 ? "s" : ""}`
           : ip?.error ? `Catalogue indisponible : ${ip.error}` : `Préparation du catalogue… ${ip ? `${ip.done} / ${ip.total}` : ""}`),
           " · ", h("button", { class: "link small", onclick: () => { S.pick = { ...PICK_NONE }; patchWorks(r); } }, "effacer"))),
-      h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres →"));
+      h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres", window.__dzIcon("arrow-right")));
   }
 
   // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue.
@@ -831,7 +839,7 @@ window.__dzWorks = function createWorks(ctx) {
     const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
       h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
-        h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue →")),
+        h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue", window.__dzIcon("arrow-right"))),
       h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
       h("div", { class: "w-chiprows" },
         row("Type d'œuvre", TYPE_SHORTCUTS.map(([label]) => pickChip(r, "type", label))),
@@ -976,7 +984,7 @@ window.__dzWorks = function createWorks(ctx) {
     r.results.replaceChildren(...[
       searching && S.results.length ? section("Compositeurs", h("div", { class: "w-composers" }, S.results.map(composerCard))) : "",
       searching && S.workHits?.length ? section("Œuvres", h("div", { class: "w-works" }, S.workHits.slice(0, 8).map((x) => workRow(x.composer, x.work))),
-        S.workHits.length > 8 || S.workHits.length === 20 ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres →") : "") : "",
+        S.workHits.length > 8 || S.workHits.length === 20 ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres", window.__dzIcon("arrow-right")) : "") : "",
       searching && S.artistHits?.length ? section("Interprètes", h("div", { class: "w-composers" }, S.artistHits.slice(0, 6).map(artistCard))) : "",
       searching && S.labelHits?.length ? section("Labels", h("div", { class: "w-works" }, S.labelHits.slice(0, 6).map((l) =>
         h("button", { class: "w-work", onclick: () => openLabels([l.id]) },

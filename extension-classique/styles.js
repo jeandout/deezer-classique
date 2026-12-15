@@ -66,7 +66,7 @@ a { color: var(--link); text-decoration: none; } a:hover { text-decoration: unde
 .muted { color: var(--mut); } .small { font-size: var(--fs-xs); } .strong { font-weight: var(--fw-bold); font-size: var(--fs-lg); }
 .error { color: var(--danger); }
 .card-block { background: var(--bg2); border-radius: var(--r-md); padding: var(--sp-lg); display: flex; flex-direction: column; gap: var(--sp-xs); }
-.btn { border: 0; border-radius: var(--r-pill); padding: 0 var(--sp-xl); height: var(--ctl); cursor: pointer; font-size: var(--fs-md); font-weight: var(--fw-bold);
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-xs); border: 0; border-radius: var(--r-pill); padding: 0 var(--sp-xl); height: var(--ctl); cursor: pointer; font-size: var(--fs-md); font-weight: var(--fw-bold);
   background: var(--bg3); color: var(--fg); }
 .btn:hover { filter: brightness(1.1); }
 .btn.primary { background: var(--acc); color: var(--on-acc); align-self: flex-start; }
@@ -256,8 +256,11 @@ input.w-search { width: 100%; height: var(--ctl-lg); font-size: var(--fs-lg); pa
 .w-nav { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--bg); }
 .w-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3xs); padding: var(--sp-sm) var(--sp-2xs) var(--sp-md); border: 0; background: none;
   color: var(--mut); font-size: var(--fs-xs); font-weight: var(--fw-medium); cursor: pointer; }
-.w-tab-icon { display: flex; width: var(--fs-2xl); height: var(--fs-2xl); line-height: 1; }
-.w-tab-icon svg { width: 100%; height: 100%; }
+.ico { display: inline-flex; flex: none; width: 1.15em; height: 1.15em; }
+.ico svg { width: 100%; height: 100%; }
+.link .ico { vertical-align: -0.2em; margin-left: var(--sp-3xs); }
+.w-tab-icon { width: var(--fs-2xl); height: var(--fs-2xl); }
+.w-tab-icon svg { stroke-width: 1.75; }
 .w-tab:hover { color: var(--fg); }
 .w-tab.on { color: var(--acc); }
 /* Écran étroit (téléphone, fenêtre réduite) : filtres dans un panneau glissant */

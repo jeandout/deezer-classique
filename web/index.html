@@ -18,6 +18,9 @@
     @media (prefers-color-scheme: light) { :root { --bg: #ffffff; --fg: #17171c; color-scheme: light; } }
     html, body { margin: 0; height: 100%; background: var(--bg); }
     body { -webkit-text-size-adjust: 100%; }
+    /* Pas de zoom par double appui (le pincement reste possible) : un double
+       appui sur une puce zoomait la page, coupée à gauche, sans la barre du bas. */
+    html { touch-action: manipulation; }
     .panel.web { position: fixed; inset: 0; width: auto; display: flex; border: 0; box-shadow: none;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     .panel.web .head { padding-top: var(--sp-md); }
