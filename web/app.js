@@ -83,6 +83,31 @@
       h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
       h("a", { href: "https://musicbrainz.org", target: "_blank", rel: "noopener" }, "MusicBrainz"), ", API Deezer."));
 
+  // --- Lecteur Deezer intégré ---------------------------------------------------------
+  // Le bouton ▶ joue l'œuvre (ses pistes) ou l'album dans le lecteur officiel de
+  // Deezer (widget.deezer.com), en bas de page, au-dessus de la recherche : la
+  // musique continue pendant qu'on navigue. Écoute complète si l'on est connecté
+  // à Deezer dans ce navigateur, sinon extraits de 30 secondes (règle de Deezer).
+  // L'iframe n'est jamais déplacée dans la page (la déplacer couperait le son).
+  const playerTitle = h("div", { class: "w-player-title" });
+  const playerOpen = h("a", { class: "w-player-open", rel: "noopener" }, "Ouvrir dans Deezer");
+  const playerFrame = h("iframe", { class: "w-player-frame", title: "Lecteur Deezer", allow: "autoplay; encrypted-media; clipboard-write", allowtransparency: "true" });
+  const player = h("section", { class: "w-player", "aria-label": "Lecteur", hidden: true },
+    h("div", { class: "w-player-bar" }, playerTitle, playerOpen,
+      h("button", { class: "w-player-close", type: "button", title: "Fermer le lecteur", "aria-label": "Fermer le lecteur", onclick: () => {
+        player.hidden = true; playerFrame.removeAttribute("src"); // arrête la lecture
+      } }, "✕")),
+    playerFrame);
+  const widgetUrl = ({ type, ids }) => `https://widget.deezer.com/widget/auto/${type}/${ids.join(",")}?tracklist=true&autoplay=true`;
+  function play(what) {
+    if (!what?.ids?.length) return;
+    playerTitle.textContent = what.title || "";
+    playerOpen.href = albumUrl(what.albumId || what.ids[0]);
+    if (useApp()) playerOpen.removeAttribute("target"); else playerOpen.target = "_blank";
+    playerFrame.src = widgetUrl(what);
+    player.hidden = false;
+  }
+
   // --- Page ----------------------------------------------------------------------
   const worksEl = h("div", { class: "w-host" });
   const panel = h("main", { class: "panel open web" },
@@ -105,6 +130,7 @@
       h, call, norm, lang: () => "fr",
       albumUrl, albumTarget: useApp() ? null : "_blank",
       openAlbum: () => {}, // le lien suffit (appli ou nouvel onglet)
+      play, player,
       schedule: (now) => (now ? render() : scheduleRender()),
       prefs: () => state.prefs, setPref, homeFooter,
     });

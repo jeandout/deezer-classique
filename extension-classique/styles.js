@@ -203,7 +203,7 @@ select option { background: var(--bg); color: var(--fg); }
 .w-album-cover { position: relative; }
 .w-play { position: absolute; right: 8px; bottom: 8px; width: var(--ctl); height: var(--ctl); border-radius: var(--r-round); display: grid; place-items: center;
   background: var(--acc); color: var(--on-acc) !important; text-decoration: none !important; font-size: var(--fs-md); box-shadow: var(--sh-md);
-  opacity: .92; transition: transform var(--t-fast), opacity var(--t-fast); z-index: 1; padding-left: var(--sp-3xs); }
+  opacity: .92; transition: transform var(--t-fast), opacity var(--t-fast); z-index: 1; padding-left: var(--sp-3xs); border: 0; cursor: pointer; font-family: inherit; }
 .w-play:hover { opacity: 1; transform: scale(1.08); }
 .w-play.big { position: static; width: auto; height: var(--ctl-lg); border-radius: var(--r-pill); padding: 0 var(--sp-2xl); font-size: var(--fs-md); font-weight: var(--fw-bold); align-self: flex-start; display: inline-flex; align-items: center; }
 /* Fiche d'album */
