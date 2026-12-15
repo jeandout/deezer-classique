@@ -12,6 +12,11 @@ window.__dzIcon = (() => {
     disc: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
     "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    play: '<path fill="currentColor" d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    "chevron-right": '<path d="m9 18 6-6-6-6"/>',
   };
   // Renvoie un <span class="ico …"> contenant l'icône (taille réglée en CSS).
   return (name, cls = "") => {
@@ -706,9 +711,9 @@ window.__dzWorks = function createWorks(ctx) {
     epoch: "Époque", artist: "Interprète", album: "Album", label: "Label" };
   function crumbs(...items) {
     return h("nav", { class: "w-crumbs" },
-      canGoBack() ? h("button", { class: "w-back", title: `Revenir à : ${BACK_LABELS[backTarget()] || "page précédente"}`, onclick: goBack }, "←") : null,
+      canGoBack() ? h("button", { class: "w-back", title: `Revenir à : ${BACK_LABELS[backTarget()] || "page précédente"}`, onclick: goBack }, window.__dzIcon("arrow-left")) : null,
       items.map((it, i) => [
-        i ? h("span", { class: "sep" }, "›") : null,
+        i ? window.__dzIcon("chevron-right", "sep") : null,
         it.onclick ? h("button", { class: "link", onclick: it.onclick }, it.label) : h("span", { class: "cur" }, it.label),
       ]));
   }
@@ -1304,10 +1309,10 @@ window.__dzWorks = function createWorks(ctx) {
   // les connaît (« what »), sinon l'album ; dans l'extension, l'album s'ouvre dans Deezer.
   function playButton(id, big, what) {
     if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter", "aria-label": "Écouter",
-      onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, big ? "▶  Écouter" : "▶");
+      onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, window.__dzIcon("play"), big ? "Écouter" : "");
     return h("a", { class: `w-play${big ? " big" : ""}`, href: ctx.albumUrl(id), target: ctx.albumTarget || null, rel: ctx.albumTarget ? "noopener" : null,
       title: "Écouter sur Deezer", "aria-label": "Écouter sur Deezer",
-      onclick: (ev) => { ev.stopPropagation(); openAlbum(id, ev); } }, big ? "▶  Écouter sur Deezer" : "▶");
+      onclick: (ev) => { ev.stopPropagation(); openAlbum(id, ev); } }, window.__dzIcon("play"), big ? "Écouter sur Deezer" : "");
   }
 
   // Ce que le lecteur intégré doit jouer : les pistes d'une œuvre sur un album.
@@ -1524,7 +1529,7 @@ window.__dzWorks = function createWorks(ctx) {
     const y = (a.date || "").slice(0, 4);
     const cover = a.cover ? h("img", { src: (a.cover || "").replace("250x250", "500x500"), alt: "" }) : h("div", { class: "ph" }, (a.title || "?")[0]);
     r.body.replaceChildren(
-      h("div", { class: "w-toolbar" }, h("button", { class: "btn", onclick: goBack }, `← ${backLabel}`)),
+      h("div", { class: "w-toolbar" }, h("button", { class: "btn", onclick: goBack }, window.__dzIcon("arrow-left"), backLabel)),
       h("div", { class: "w-album-head" },
         h("div", { class: "cover big" }, cover),
         h("div", { class: "w-album-info" },
@@ -1569,7 +1574,7 @@ window.__dzWorks = function createWorks(ctx) {
     return h("section", { class: "w-work-block" },
       h("div", { class: "w-work-title" }, comp, comp ? h("span", { class: "muted" }, " — ") : "", title,
         ctx.play && w.tracks?.length ? h("button", { type: "button", class: "btn w-work-play", title: "Écouter cette œuvre",
-          onclick: () => ctx.play(trackPlay(w.tracks, { ...S.albumView?.album, id: S.albumView?.id }, w.title)) }, "▶ Écouter") : ""),
+          onclick: () => ctx.play(trackPlay(w.tracks, { ...S.albumView?.album, id: S.albumView?.id }, w.title)) }, window.__dzIcon("play"), "Écouter") : ""),
       performers.length ? h("div", { class: "chips" }, performers.map(([n, role]) => h("button", { class: "chip", onclick: () => openArtistByName(n) }, n, role ? h("span", { class: "muted" }, ` · ${role}`) : ""))) : "",
       recLine ? h("div", { class: "m rec" }, recLine) : "",
       team.map((t) => h("div", { class: "m" }, t)),
@@ -1582,7 +1587,7 @@ window.__dzWorks = function createWorks(ctx) {
         const album = { ...S.albumView?.album, id: S.albumView?.id };
         const what = { ...trackPlay(w.tracks.slice(i), album, `${movementTail(t.title)} — ${w.title}`), trackId: String(t.id) };
         return h("li", {}, h("button", { type: "button", class: "w-plain w-track", title: "Écouter ce titre", onclick: () => ctx.play(what) },
-          h("span", { class: "w-track-play", "aria-hidden": "true" }, "▶"), inner));
+          window.__dzIcon("play", "w-track-play"), inner));
       })));
   }
 
@@ -1595,7 +1600,7 @@ window.__dzWorks = function createWorks(ctx) {
 
   function buildLabel(r) {
     const V = S.labelView;
-    const back = canGoBack() ? h("button", { class: "btn", onclick: goBack }, `← ${backTarget() === "album" ? "Retour à l'album" : "Retour"}`) : "";
+    const back = canGoBack() ? h("button", { class: "btn", onclick: goBack }, window.__dzIcon("arrow-left"), backTarget() === "album" ? "Retour à l'album" : "Retour") : "";
     if (V.resolving || V.candidates || V.error && !V.infosLoaded) {
       r.body = h("div", { class: "w-scroll" });
       r.root.append(r.body);
@@ -1646,7 +1651,7 @@ window.__dzWorks = function createWorks(ctx) {
     if (r.chips.dataset.key !== chipKey) {
       r.chips.dataset.key = chipKey;
       const chip = (id, name, on) => h("button", { class: `chip toggle${on ? " on" : ""}`, title: on ? `Retirer ${name}` : `Ajouter ${name}`, onclick: () => toggleLabel(id, name) },
-        h("span", { class: "box" }, on ? "✓" : ""), name);
+        h("span", { class: "box" }, on ? window.__dzIcon("check") : ""), name);
       const known = new Set([...V.ids, ...V.off.map((o) => o.id)]);
       const related = new Map();
       for (const l of V.labels) for (const rel of l.relations || []) if (!known.has(rel.id) && !related.has(rel.id)) related.set(rel.id, rel);
@@ -1886,8 +1891,8 @@ window.__dzWorks = function createWorks(ctx) {
     if (r.active.dataset.key !== activeKey) {
       r.active.dataset.key = activeKey;
       r.active.replaceChildren(...chosen.map(([k, v]) => h("button", { class: "chip toggle on", title: "Retirer ce filtre",
-        onclick: () => { B.sel[k].delete(v); B.label = ""; B.shown = 100; patchBrowse(r); } }, v, h("span", { class: "muted" }, " ✕"))),
-        ...(B.essential ? [h("button", { class: "chip toggle on", onclick: () => { B.essential = false; patchBrowse(r); } }, "★ Incontournables", h("span", { class: "muted" }, " ✕"))] : []));
+        onclick: () => { B.sel[k].delete(v); B.label = ""; B.shown = 100; patchBrowse(r); } }, v, window.__dzIcon("x", "chip-x"))),
+        ...(B.essential ? [h("button", { class: "chip toggle on", onclick: () => { B.essential = false; patchBrowse(r); } }, "★ Incontournables", window.__dzIcon("x", "chip-x"))] : []));
     }
     if (!INDEX) {
       const p = indexProgress;
