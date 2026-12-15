@@ -89,7 +89,7 @@ window.__dzWorks = function createWorks(ctx) {
     view: "home",                // home (œuvres) | search | composers | epochs | labels | composer | work | omni | epoch | artist | album | label | browse
     tab: "home",                 // onglet actif de la barre du bas : home (œuvres) | composers | epochs | labels
     q: "", results: null, searching: false, popular: null,
-    workHits: null, artistHits: null,           // recherche unique : œuvres et interprètes
+    workHits: null, mbWorkHits: null, artistHits: null, // recherche unique : œuvres (Open Opus, MusicBrainz) et interprètes
     omni: null,                                 // œuvres d'un type, tous compositeurs { q, label, results, next, loading }
     epoch: null,                                // { id, label, composers }
     artist: null,                               // discographie d'un interprète
@@ -327,6 +327,8 @@ window.__dzWorks = function createWorks(ctx) {
   async function openOmni(q, label) {
     go("omni", { omni: { q, label: label || `« ${q} »`, results: [], next: 0, loading: true, sel: {}, open: {}, text: "", popularOnly: false } });
     const o = S.omni;
+    // Œuvres des compositeurs absents d'Open Opus, en parallèle des pages d'Open Opus.
+    const mbHits = call("mbWorkSearch", { q }).then((d) => d.results).catch(() => []);
     for (let page = 0; page < 30 && o.next != null; page++) {
       try {
         const d = await call("ooOmni", { q: o.q, offset: o.next });
@@ -336,6 +338,10 @@ window.__dzWorks = function createWorks(ctx) {
       } catch (e) { o.error = e.message; break; }
       schedule();
     }
+    const extra = await mbHits;
+    if (S.omni !== o) return;
+    const seen = new Set(o.results.map((x) => x.work.id));
+    o.results.push(...extra.filter((x) => !seen.has(x.work.id)));
     o.loading = false; schedule();
   }
 
@@ -412,7 +418,7 @@ window.__dzWorks = function createWorks(ctx) {
   function onSearchInput(v) {
     S.q = v;
     clearTimeout(searchTimer);
-    if (v.trim().length < 3) { S.results = null; S.workHits = null; S.artistHits = null; S.labelHits = null; schedule(); return; }
+    if (v.trim().length < 3) { S.results = null; S.workHits = null; S.mbWorkHits = null; S.artistHits = null; S.labelHits = null; schedule(); return; }
     // Deux sources en parallèle : Open Opus (rapide, compositeurs principaux)
     // puis MusicBrainz (tous les autres, tolère les fautes de frappe).
     searchTimer = setTimeout(async () => {
@@ -425,11 +431,13 @@ window.__dzWorks = function createWorks(ctx) {
         S.results = [...S.results, ...list.filter((c) => !seen.has(key(c)))];
         schedule();
       };
-      S.workHits = null; S.artistHits = null; S.labelHits = null;
+      S.workHits = null; S.mbWorkHits = null; S.artistHits = null; S.labelHits = null;
       const oo = call("ooComposerSearch", { q: v }).then(merge).catch(() => {});
       const mbz = call("mbComposerSearch", { q: v }).then(merge).catch(() => {});
       // Œuvres de tous les compositeurs et interprètes, en même temps.
       const works = call("ooOmni", { q: v }).then((d) => { if (S.searchToken === token) { S.workHits = d.results; schedule(); } }).catch(() => {});
+      // Œuvres des compositeurs absents d'Open Opus (MusicBrainz).
+      const mbWorks = call("mbWorkSearch", { q: v }).then((d) => { if (S.searchToken === token) { S.mbWorkHits = d.results; schedule(); } }).catch(() => {});
       const artists = call("dzArtistSearch", { q: v }).then((d) => { if (S.searchToken === token) { S.artistHits = d; schedule(); } }).catch(() => {});
       const labels = call("searchLabels", { q: v }).then((d) => {
         if (S.searchToken !== token) return;
@@ -437,7 +445,7 @@ window.__dzWorks = function createWorks(ctx) {
           && norm(`${l.name} ${l.disambiguation}`).includes(norm(v)));
         schedule();
       }).catch(() => {});
-      await Promise.all([oo, mbz, works, artists, labels]);
+      await Promise.all([oo, mbz, works, mbWorks, artists, labels]);
       if (S.searchToken === token) { S.searching = false; schedule(); }
     }, 350);
   }
@@ -1002,20 +1010,30 @@ window.__dzWorks = function createWorks(ctx) {
     }
     return { nodes, shown, groups: ordered.length };
   }
+  // Œuvres affichées dans la recherche : celles d'Open Opus d'abord, avec quelques
+  // places gardées pour les compositeurs absents d'Open Opus (MusicBrainz).
+  function searchWorks() {
+    const ooHits = S.workHits || [], mbHits = S.mbWorkHits || [];
+    const nMb = Math.min(mbHits.length, Math.max(3, 8 - ooHits.length));
+    const shown = [...ooHits.slice(0, 8 - nMb), ...mbHits.slice(0, nMb)];
+    return { shown, more: ooHits.length + mbHits.length > shown.length || ooHits.length === 20 };
+  }
+
   function patchSearch(r) {
     const searching = Array.isArray(S.results);
+    const works = searchWorks();
     const section = (title, body, more) => h("section", { class: "w-section" }, h("div", { class: "w-section-head" }, h("h3", {}, title), more || ""), body);
     r.results.replaceChildren(...[
       searching && S.results.length ? section("Compositeurs", h("div", { class: "w-composers" }, S.results.map(composerCard))) : "",
-      searching && S.workHits?.length ? section("Œuvres", h("div", { class: "w-works" }, S.workHits.slice(0, 8).map((x) => workRow(x.composer, x.work))),
-        S.workHits.length > 8 || S.workHits.length === 20 ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres", window.__dzIcon("arrow-right")) : "") : "",
+      searching && works.shown.length ? section("Œuvres", h("div", { class: "w-works" }, works.shown.map((x) => workRow(x.composer, x.work))),
+        works.more ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres", window.__dzIcon("arrow-right")) : "") : "",
       searching && S.artistHits?.length ? section("Interprètes", h("div", { class: "w-composers" }, S.artistHits.slice(0, 6).map(artistCard))) : "",
       searching && S.labelHits?.length ? section("Labels", h("div", { class: "w-works" }, S.labelHits.slice(0, 6).map((l) =>
         h("button", { class: "w-work", onclick: () => openLabels([l.id]) },
           h("div", {}, h("div", { class: "strong" }, l.name), h("div", { class: "muted small" }, [l.disambiguation, l.type, l.country, l.begin && year4(l.begin)].filter(Boolean).join(" · "))),
           h("span", { class: "tag" }, "Label"))))) : "",
       S.searching ? h("div", { class: "muted small" }, "Recherche…") : "",
-      searching && !S.searching && !S.results.length && !S.workHits?.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
+      searching && !S.searching && !S.results.length && !works.shown.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
       !searching && !S.searching ? h("div", { class: "muted" }, "Tapez au moins 3 lettres.") : "",
     ].flat());
   }
@@ -1072,7 +1090,7 @@ window.__dzWorks = function createWorks(ctx) {
       }
       return true;
     };
-    r.status.textContent = o.loading ? `Chargement des œuvres… ${o.results.length}` : `${o.results.length} œuvres de ${new Set(o.results.map((x) => x.composer.id)).size} compositeurs (Open Opus)`;
+    r.status.textContent = o.loading ? `Chargement des œuvres… ${o.results.length}` : `${o.results.length} œuvres de ${new Set(o.results.map((x) => x.composer.id)).size} compositeurs`;
     r.facets.replaceChildren(...OMNI_FACETS.map(([k, label]) => {
       const counts = new Map();
       for (const it of all) if (pass(it, k)) for (const val of it.v[k]) counts.set(val, (counts.get(val) || 0) + 1);
