@@ -26,26 +26,38 @@ chrome.declarativeNetRequest.updateSessionRules({
 // --- Files d'attente à débit limité ----------------------------------------
 // Deux niveaux : les requêtes « urgentes » (action directe de l'utilisateur)
 // passent devant les traitements en masse. Quand le serveur signale une
-// surcharge, le rythme ralentit pendant une minute.
+// surcharge, le rythme ralentit pendant une minute et toute la file s'arrête
+// le temps de l'attente : sinon les autres requêtes continuent de partir,
+// sont refusées à leur tour et entretiennent le refus (MusicBrainz compte le
+// débit par adresse IP et refuse tout tant qu'il reste trop élevé).
 function makeQueue(baseMs) {
   const high = [], low = [];
-  let last = 0, timer = null, interval = baseMs, slowUntil = 0;
+  let last = 0, timer = null, interval = baseMs, slowUntil = 0, pausedUntil = 0;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(tick, Math.max(0, last + interval - Date.now(), pausedUntil - Date.now()));
+  };
   function tick() {
     timer = null;
     if (interval !== baseMs && Date.now() > slowUntil) interval = baseMs;
+    if (!high.length && !low.length) return;
+    if (Date.now() < pausedUntil) return arm();
     const job = high.shift() || low.shift();
-    if (!job) return;
     last = Date.now();
     Promise.resolve().then(job.fn).then(job.resolve, job.reject);
-    if (high.length || low.length) timer = setTimeout(tick, interval);
+    if (high.length || low.length) arm();
   }
   const enqueue = (fn, urgent = false) => new Promise((resolve, reject) => {
     (urgent ? high : low).push({ fn, resolve, reject });
-    if (!timer) timer = setTimeout(tick, Math.max(0, last + interval - Date.now()));
+    if (!timer) arm();
   });
   enqueue.slowDown = () => {
     interval = Math.min(baseMs * 4, Math.round(interval * 1.5));
     slowUntil = Date.now() + 60000;
+  };
+  enqueue.pause = (ms) => {
+    pausedUntil = Math.max(pausedUntil, Date.now() + ms);
+    if (timer) arm();
   };
   return enqueue;
 }
@@ -73,7 +85,9 @@ async function getJson(queue, url, urgent = false, tries = 6) {
       why = `HTTP ${res.status}`;
       queue.slowDown();
       const retryAfter = Number(res.headers.get("Retry-After"));
-      await sleep(retryAfter > 0 ? retryAfter * 1000 : backoff);
+      const wait = retryAfter > 0 ? retryAfter * 1000 : backoff;
+      queue.pause(wait);
+      await sleep(wait);
       continue;
     }
     if (!res.ok && res.status !== 404) throw new Error(`${new URL(url).host} a répondu HTTP ${res.status}`);
