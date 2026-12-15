@@ -673,11 +673,48 @@ async function loadAlbumDetail(albumId, send, isCancelled) {
 }
 
 // --- Index local de toutes les œuvres d'Open Opus -----------------------------------
-// ~220 compositeurs, une requête chacun (en cache 30 jours) : permet de parcourir et
-// de combiner instantanément instrument, formation, genre, forme, époque, tonalité.
+// Permet de parcourir et de combiner instantanément instrument, formation, genre,
+// forme, époque, tonalité. La base est pré-construite chaque semaine par une tâche
+// GitHub (scripts/build-index.mjs) et publiée avec le site : un seul fichier à
+// charger. Une fois en cache, elle est servie tout de suite à chaque visite et
+// revérifiée en arrière-plan une fois par jour. Si le fichier est injoignable, on
+// la construit comme avant depuis Open Opus (~220 requêtes, une par compositeur).
+const INDEX_URL = location.protocol.startsWith("http")
+  ? new URL("data/works-index.json", location.href).href
+  : "https://jeandout.github.io/deezer-classique/data/works-index.json";
+const INDEX_CHECK = DAY;
+
+async function fetchPrebuiltIndex() {
+  try {
+    const res = await fetch(INDEX_URL, { cache: "no-cache" });
+    if (!res.ok) return null;
+    const d = await res.json();
+    return d?.works?.length && d?.composers?.length ? d : null;
+  } catch { return null; }
+}
+
+// Enregistre la base ; la liste des compositeurs sert aussi à l'onglet Compositeurs.
+async function storeIndex(index) {
+  await cacheSet("ooindex", index);
+  await cacheSet("ooall", index.composers);
+}
+
+// Mise à jour silencieuse : la nouvelle base servira à la prochaine visite.
+async function refreshIndex(current) {
+  const pre = await fetchPrebuiltIndex();
+  if (pre && pre.t > (current.t || 0)) await storeIndex(pre);
+  else await storeIndex(current); // rien de neuf : prochaine vérification demain
+}
+
 async function buildWorksIndex(send, isCancelled) {
-  const hit = await cacheGet("ooindex", TTL.ooWorks);
-  if (hit) { send({ kind: "index", index: hit }); return; }
+  const o = (await chrome.storage.local.get("ooindex")).ooindex;
+  if (o?.v) {
+    send({ kind: "index", index: o.v });
+    if (Date.now() - o.t > INDEX_CHECK) refreshIndex(o.v).catch(() => {});
+    return;
+  }
+  const pre = await fetchPrebuiltIndex();
+  if (pre) { await storeIndex(pre); send({ kind: "index", index: pre }); return; }
   const composers = await cached("ooall", TTL.ooComposers, async () =>
     ((await oo("/composer/list/name/all.json")).composers || []).map(compactComposer));
   const works = [];
