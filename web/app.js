@@ -81,7 +81,7 @@
     h("span", { class: "select" }, h("select", { onchange: (e) => { setPref("open", e.target.value); location.reload(); } },
       h("option", { value: "app", selected: useApp() }, "l'appli Deezer"),
       h("option", { value: "web", selected: !useApp() }, "deezer.com (navigateur)"))),
-    h("div", { class: "web-listen" }, "Le bouton ▶ joue dans ",
+    h("div", { class: "web-listen" }, "Le bouton ", window.__dzIcon("play", "inline"), " joue dans ",
       h("span", { class: "select" }, h("select", { onchange: (e) => setPref("listen", e.target.value) },
         h("option", { value: "player", selected: state.prefs.listen !== "deezer" }, "le lecteur intégré"),
         h("option", { value: "deezer", selected: state.prefs.listen === "deezer" }, "Deezer (écoute complète)")))),
@@ -103,7 +103,7 @@
     h("div", { class: "w-player-bar" }, playerTitle, playerOpen,
       h("button", { class: "w-player-close", type: "button", title: "Fermer le lecteur", "aria-label": "Fermer le lecteur", onclick: () => {
         player.hidden = true; playerFrame.removeAttribute("src"); // arrête la lecture
-      } }, "✕")),
+      } }, window.__dzIcon("x"))),
     playerFrame);
   const widgetUrl = ({ type, ids }) => `https://widget.deezer.com/widget/auto/${type}/${ids.join(",")}?tracklist=true&autoplay=true`;
   function play(what) {

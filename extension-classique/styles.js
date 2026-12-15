@@ -205,9 +205,9 @@ select option { background: var(--bg); color: var(--fg); }
 .w-album-cover { position: relative; }
 .w-play { position: absolute; right: 8px; bottom: 8px; width: var(--ctl); height: var(--ctl); border-radius: var(--r-round); display: grid; place-items: center;
   background: var(--acc); color: var(--on-acc) !important; text-decoration: none !important; font-size: var(--fs-md); box-shadow: var(--sh-md);
-  opacity: .92; transition: transform var(--t-fast), opacity var(--t-fast); z-index: 1; padding-left: var(--sp-3xs); border: 0; cursor: pointer; font-family: inherit; }
+  opacity: .92; transition: transform var(--t-fast), opacity var(--t-fast); z-index: 1; border: 0; cursor: pointer; font-family: inherit; }
 .w-play:hover { opacity: 1; transform: scale(1.08); }
-.w-play.big { position: static; width: auto; height: var(--ctl-lg); border-radius: var(--r-pill); padding: 0 var(--sp-2xl); font-size: var(--fs-md); font-weight: var(--fw-bold); align-self: flex-start; display: inline-flex; align-items: center; }
+.w-play.big { position: static; width: auto; height: var(--ctl-lg); border-radius: var(--r-pill); padding: 0 var(--sp-2xl); font-size: var(--fs-md); font-weight: var(--fw-bold); align-self: flex-start; display: inline-flex; align-items: center; gap: var(--sp-sm); }
 /* Fiche d'album */
 .w-albumview { gap: var(--sp-lg); }
 .w-album-head { display: grid; grid-template-columns: 240px 1fr; gap: var(--sp-2xl); align-items: start; }
@@ -258,7 +258,15 @@ input.w-search { width: 100%; height: var(--ctl-lg); font-size: var(--fs-lg); pa
   color: var(--mut); font-size: var(--fs-xs); font-weight: var(--fw-medium); cursor: pointer; }
 .ico { display: inline-flex; flex: none; width: 1.15em; height: 1.15em; }
 .ico svg { width: 100%; height: 100%; }
-.link .ico { vertical-align: -0.2em; margin-left: var(--sp-3xs); }
+.link .ico, .ico.inline { vertical-align: -0.2em; }
+.link .ico { margin-left: var(--sp-3xs); }
+.ico.inline { width: 0.9em; height: 0.9em; }
+.w-crumbs .ico.sep { width: 1em; height: 1em; }
+.chip .ico.chip-x { width: 1em; height: 1em; margin-left: var(--sp-2xs); opacity: .6; vertical-align: -0.15em; }
+.chip .box .ico { width: 12px; height: 12px; }
+.chip .box .ico svg { stroke-width: 3; }
+.w-play .ico { width: 1.1em; height: 1.1em; }
+.w-track-play.ico { width: 0.9em; height: 0.9em; align-self: center; }
 .w-tab-icon { width: var(--fs-2xl); height: var(--fs-2xl); }
 .w-tab-icon svg { stroke-width: 1.75; }
 .w-tab:hover { color: var(--fg); }
