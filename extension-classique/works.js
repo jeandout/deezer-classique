@@ -643,7 +643,6 @@ window.__dzWorks = function createWorks(ctx) {
       window.__dzIcon(ic, "w-tab-icon"), h("span", { class: "w-tab-label" }, label)));
     const root = h("div", { class: "w-shell" },
       view,
-      ctx.player || "", // lecteur intégré (application web) : construit une fois, jamais déplacé
       h("div", { class: "w-searchbar", role: "search" }, input),
       h("nav", { class: "w-nav", "aria-label": "Menu" }, tabs));
     return { root, input, view, tabs };
@@ -1304,18 +1303,18 @@ window.__dzWorks = function createWorks(ctx) {
     return p === 0 ? "0 %" : `${p > 0 ? "+" : "−"}${Math.abs(p)} %`;
   };
 
-  // Bouton ▶ : écouter sans ouvrir la fiche. Dans l'application web, le lecteur
-  // Deezer intégré en bas de page (ctx.play) joue les pistes de l'œuvre quand on
-  // les connaît (« what »), sinon l'album ; dans l'extension, l'album s'ouvre dans Deezer.
+  // Bouton ▶ : écouter sans ouvrir la fiche. Dans l'application web, ctx.play
+  // ouvre dans Deezer le premier titre de l'œuvre quand on les connaît
+  // (« what »), sinon l'album ; dans l'extension, l'album s'ouvre dans Deezer.
   function playButton(id, big, what) {
-    if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter", "aria-label": "Écouter",
+    if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter dans Deezer", "aria-label": "Écouter dans Deezer",
       onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, window.__dzIcon("play"), big ? "Écouter" : "");
     return h("a", { class: `w-play${big ? " big" : ""}`, href: ctx.albumUrl(id), target: ctx.albumTarget || null, rel: ctx.albumTarget ? "noopener" : null,
       title: "Écouter sur Deezer", "aria-label": "Écouter sur Deezer",
       onclick: (ev) => { ev.stopPropagation(); openAlbum(id, ev); } }, window.__dzIcon("play"), big ? "Écouter sur Deezer" : "");
   }
 
-  // Ce que le lecteur intégré doit jouer : les pistes d'une œuvre sur un album.
+  // Ce qu'il faut écouter : les pistes d'une œuvre sur un album.
   function trackPlay(tracks, a, title) {
     const ids = (tracks || []).map((t) => t.id).filter(Boolean).map(String);
     if (!ids.length) return null;
@@ -1581,8 +1580,7 @@ window.__dzWorks = function createWorks(ctx) {
       rec === undefined ? h("div", { class: "muted small" }, "Recherche des détails d'enregistrement…") : rec === false ? h("div", { class: "muted small" }, "Pas de détails d'enregistrement dans MusicBrainz.") : "",
       h("ol", { class: "w-tracks" }, (w.tracks || []).map((t, i) => {
         const inner = [h("span", { class: "tt" }, movementTail(t.title)), h("span", { class: "td" }, fmtDur(t.duration || 0))];
-        // Application web : un titre se touche pour l'écouter à partir de lui (puis la
-        // suite de l'œuvre) dans le lecteur intégré, qui propose de l'ouvrir dans Deezer.
+        // Application web : un titre se touche pour l'ouvrir dans Deezer.
         if (!ctx.play || !t.id) return h("li", {}, inner);
         const album = { ...S.albumView?.album, id: S.albumView?.id };
         const what = { ...trackPlay(w.tracks.slice(i), album, `${movementTail(t.title)} — ${w.title}`), trackId: String(t.id) };
