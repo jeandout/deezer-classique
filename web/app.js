@@ -62,10 +62,10 @@
       h("button", { class: "btn primary", type: "button", onclick: async () => {
         const p = installPrompt; installPrompt = null;
         p.prompt(); await p.userChoice.catch(() => {}); updateInstall();
-      } }, "📲 Installer l'application"));
+      } }, window.__dzIcon("download"), "Installer l'application"));
     if (ios) return installEl.replaceChildren(
       h("button", { class: "btn primary", type: "button", onclick: () => { showIosHelp = !showIosHelp; updateInstall(); } },
-        "📲 Installer sur l'écran d'accueil"),
+        window.__dzIcon("download"), "Installer sur l'écran d'accueil"),
       showIosHelp ? h("div", { class: "web-install-help" },
         "Dans Safari, touchez le bouton Partager ", h("b", {}, "(carré avec une flèche)"),
         ", puis « ", h("b", {}, "Sur l'écran d'accueil"), " » et « Ajouter ». L'icône Classique s'ouvre ensuite en plein écran, comme une appli.") : "");
