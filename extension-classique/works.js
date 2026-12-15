@@ -66,6 +66,21 @@ window.__dzWorks = function createWorks(ctx) {
     return [...out];
   };
 
+  // --- Tri mémorisé ----------------------------------------------------------
+  // Le dernier tri choisi est retenu par le navigateur (localStorage), un par
+  // type de liste puisque les choix diffèrent : enregistrements d'une œuvre,
+  // discographie d'un interprète, catalogue de label, catalogue des œuvres.
+  const SORTS = {
+    work: ["popular", "fast", "slow", "recent", "old", "artist"],
+    artist: ["recent", "old", "popular", "title"],
+    label: ["date-desc", "date-asc", "catno", "title"],
+    browse: ["grouped", "relevance", "epoch", "title"],
+  };
+  const savedSort = (kind, dflt) => {
+    try { const v = localStorage.getItem(`dzc-sort:${kind}`); return SORTS[kind].includes(v) ? v : dflt; } catch { return dflt; }
+  };
+  const saveSort = (kind, v) => { try { localStorage.setItem(`dzc-sort:${kind}`, v); } catch {} };
+
   // --- État -------------------------------------------------------------------
   const S = {
     view: "home",                // home (œuvres) | search | composers | epochs | labels | composer | work | omni | epoch | artist | album | label | browse
@@ -83,7 +98,7 @@ window.__dzWorks = function createWorks(ctx) {
     pick: { form: [], instrument: [], formation: [], genre: [], essential: false }, // œuvres : filtres cumulés avant d'ouvrir le catalogue
     composer: null, works: null, wf: { text: "", genre: "all", form: null, instrument: null, popularOnly: false },
     work: null, entries: new Map(), enrich: new Map(), progress: null, done: false, error: null, cachedAt: null,
-    sel: {}, open: {}, sort: "popular", text: "", shown: PAGE,
+    sel: {}, open: {}, sort: savedSort("work", "popular"), text: "", shown: PAGE,
     mov: "all",                  // durée prise en compte pour le tempo : "all" ou n° de mouvement
   };
   let port = null, requested = new Set(), lastPrio = "", cards = new Map();
@@ -179,7 +194,7 @@ window.__dzWorks = function createWorks(ctx) {
   // Sous-labels : filiales, marques (imprint), autres noms du même label.
   const isSubLabel = (r) => ((r.type === "label ownership" || r.type === "imprint") && r.direction === "forward") || r.type === "label rename";
   const emptyLabelView = (extra) => ({ ids: [], labels: [], off: [], groups: new Map(), groupLabels: new Map(), matches: new Map(), progress: {}, doneIds: new Set(),
-    sel: {}, open: {}, sort: "date-desc", text: "", shown: PAGE, requested: new Set(), lastPrio: "", ...extra });
+    sel: {}, open: {}, sort: savedSort("label", "date-desc"), text: "", shown: PAGE, requested: new Set(), lastPrio: "", ...extra });
 
   // Label désigné par son nom (fiche d'album, raccourci de l'accueil) : identifié
   // par le code-barres de l'album s'il est connu (exact), sinon par son nom.
@@ -331,7 +346,7 @@ window.__dzWorks = function createWorks(ctx) {
   // Discographie d'un interprète, analysée album par album.
   function openArtist(a) {
     go("artist", { artist: { info: a, albums: new Map(), progress: null, done: false, error: null, cachedAt: null,
-      sel: {}, open: {}, sort: "recent", text: "", shown: PAGE } });
+      sel: {}, open: {}, sort: savedSort("artist", "recent"), text: "", shown: PAGE } });
     artistCards = new Map();
     connectArtist();
   }
@@ -1190,7 +1205,7 @@ window.__dzWorks = function createWorks(ctx) {
             r.filterBtn,
             h("input", { type: "search", placeholder: "Filtrer : interprète, orchestre, label, lieu…", value: S.text,
               oninput: (e) => { S.text = e.target.value; S.shown = PAGE; patchWork(r); } }),
-            h("span", { class: "select" }, h("select", { onchange: (e) => { S.sort = e.target.value; patchWork(r); } },
+            h("span", { class: "select" }, h("select", { onchange: (e) => { S.sort = e.target.value; saveSort("work", S.sort); patchWork(r); } },
               [["popular", "Popularité"], ["fast", "Plus rapide"], ["slow", "Plus lent"], ["recent", "Plus récents"], ["old", "Plus anciens"], ["artist", "Interprète"]]
                 .map(([v, t]) => h("option", { value: v, selected: S.sort === v }, t)))),
             r.count),
@@ -1394,7 +1409,7 @@ window.__dzWorks = function createWorks(ctx) {
             r.filterBtn,
             h("input", { type: "search", placeholder: "Filtrer : œuvre, compositeur, album…", value: A.text,
               oninput: (e) => { A.text = e.target.value; A.shown = PAGE; patchArtist(r); } }),
-            h("span", { class: "select" }, h("select", { onchange: (e) => { A.sort = e.target.value; patchArtist(r); } },
+            h("span", { class: "select" }, h("select", { onchange: (e) => { A.sort = e.target.value; saveSort("artist", A.sort); patchArtist(r); } },
               [["recent", "Plus récents"], ["old", "Plus anciens"], ["popular", "Popularité"], ["title", "Titre"]]
                 .map(([v, t]) => h("option", { value: v, selected: A.sort === v }, t)))),
             r.count),
@@ -1632,7 +1647,7 @@ window.__dzWorks = function createWorks(ctx) {
             r.filterBtn,
             h("input", { type: "search", placeholder: "Filtrer : titre, compositeur, interprète, n° de catalogue", value: V.text,
               oninput: (e) => { V.text = e.target.value; V.shown = PAGE; patchLabel(r); } }),
-            h("span", { class: "select" }, h("select", { onchange: (e) => { V.sort = e.target.value; patchLabel(r); } },
+            h("span", { class: "select" }, h("select", { onchange: (e) => { V.sort = e.target.value; saveSort("label", V.sort); patchLabel(r); } },
               [["date-desc", "Plus récents"], ["date-asc", "Plus anciens"], ["catno", "N° de catalogue"], ["title", "Titre"]]
                 .map(([v, t]) => h("option", { value: v, selected: V.sort === v }, t)))),
             r.count),
@@ -1845,7 +1860,7 @@ window.__dzWorks = function createWorks(ctx) {
   function openBrowse(label, preset = {}, { essential = false } = {}) {
     const sel = {};
     for (const [k, vals] of Object.entries(preset)) sel[k] = new Set(vals);
-    go("browse", { browse: { id: ++browseSeq, label, sel, open: {}, text: "", essential, sort: "grouped", shown: 100 } });
+    go("browse", { browse: { id: ++browseSeq, label, sel, open: {}, text: "", essential, sort: savedSort("browse", "grouped"), shown: 100 } });
     ensureIndex();
   }
 
@@ -1873,7 +1888,7 @@ window.__dzWorks = function createWorks(ctx) {
               oninput: (e) => { B.text = e.target.value; B.shown = 100; patchBrowse(r); } }),
             h("label", { class: "small" }, h("input", { type: "checkbox", checked: B.essential,
               onchange: (e) => { B.essential = e.target.checked; B.shown = 100; patchBrowse(r); } }), " ★ Incontournables seulement"),
-            h("span", { class: "select" }, h("select", { onchange: (e) => { B.sort = e.target.value; patchBrowse(r); } },
+            h("span", { class: "select" }, h("select", { onchange: (e) => { B.sort = e.target.value; saveSort("browse", B.sort); patchBrowse(r); } },
               [["grouped", "Groupé par compositeur"], ["relevance", "Incontournables d'abord"], ["epoch", "Par époque"], ["title", "Par titre"]]
                 .map(([v, t]) => h("option", { value: v, selected: B.sort === v }, t)))),
             r.count),
