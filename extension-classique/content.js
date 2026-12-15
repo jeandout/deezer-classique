@@ -106,6 +106,34 @@
     }
   }
 
+  // --- Écouter : lancer le titre dans le lecteur de Deezer --------------------
+  // ▶ (œuvre, titre ou album) : page-player.js, qui tourne dans la page Deezer,
+  // ouvre l'album et lance le titre voulu (le premier de l'œuvre, ou celui
+  // choisi) ; l'album continue ensuite. En cas d'échec, on ouvre l'album.
+  let playSeq = 0;
+  function play(what) {
+    if (!what?.ids?.length) return;
+    const albumId = String(what.albumId || what.ids[0]);
+    const trackId = what.type === "tracks" ? String(what.trackId || what.ids[0]) : null;
+    const id = ++playSeq;
+    const done = new Promise((resolve) => {
+      const onMsg = (e) => {
+        const m = e.data;
+        if (e.source !== window || m?.source !== "dz-classique-player" || m.id !== id) return;
+        removeEventListener("message", onMsg);
+        resolve(m);
+      };
+      addEventListener("message", onMsg);
+      setTimeout(() => { removeEventListener("message", onMsg); resolve({ ok: false, error: "délai dépassé" }); }, 20000);
+    });
+    window.postMessage({ source: "dz-classique", cmd: "play", id, albumId, trackId }, location.origin);
+    done.then((m) => {
+      if (m.ok) return;
+      console.warn("[Deezer Classique] lecture impossible :", m.error);
+      if (id === playSeq) openAlbum(albumId);
+    });
+  }
+
   // --- Ouverture / fermeture -----------------------------------------------
   function toggle(force) {
     state.open = force ?? !state.open;
@@ -118,7 +146,7 @@
   // --- Rendu ---------------------------------------------------------------
   let works = null;
   const getWorks = () => works || (works = window.__dzWorks({
-    h, call, norm, lang, openAlbum,
+    h, call, norm, lang, openAlbum, play,
     albumUrl: (id) => `/${lang()}/album/${id}`,
     schedule: (now) => (now ? render() : scheduleRender()),
     prefs: () => state.prefs,
