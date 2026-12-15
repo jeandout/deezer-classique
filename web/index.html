@@ -26,22 +26,11 @@
     .panel.web .head { padding-top: var(--sp-md); }
     .brand { font-weight: var(--fw-black); }
     .web-pref { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-sm); margin-top: var(--sp-lg); }
-    .web-listen { flex-basis: 100%; }
     .web-about { flex-basis: 100%; margin-top: var(--sp-sm); }
     .web-install { flex-basis: 100%; }
     .web-install:not(:empty) { margin-bottom: var(--sp-sm); }
     .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; }
-    /* Lecteur Deezer intégré, entre la page et la recherche */
-    .w-player { flex: none; border-top: 1px solid var(--line); background: var(--bg2); padding: var(--sp-xs) var(--sp-2xl) var(--sp-sm); }
-    .w-player[hidden] { display: none; }
-    .w-player-bar { display: flex; align-items: center; gap: var(--sp-md); min-height: var(--ctl-sm); font-size: var(--fs-sm); }
-    .w-player-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
-    .w-player-open { flex: none; color: var(--link); text-decoration: none; }
-    .w-player-close { flex: none; width: var(--ctl-sm); height: var(--ctl-sm); border: 0; border-radius: var(--r-round); background: none; color: var(--mut); font-size: var(--fs-lg); cursor: pointer; }
-    .w-player-close:hover { background: var(--bg3); color: var(--fg); }
-    .w-player-frame { display: block; width: 100%; height: 152px; border: 0; border-radius: var(--r-lg); margin-top: var(--sp-2xs); }
     .w-work-play { margin-left: var(--sp-md); vertical-align: middle; }
-    @media (max-width: 760px) { .w-player { padding-left: var(--sp-lg); padding-right: var(--sp-lg); } }
   </style>
 </head>
 <body>

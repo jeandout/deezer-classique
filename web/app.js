@@ -36,9 +36,7 @@
   // Sur téléphone : directement dans l'appli Deezer (lien deezer://) ;
   // sur ordinateur : deezer.com dans un nouvel onglet. Réglable sur l'accueil.
   const touch = matchMedia("(pointer: coarse)").matches;
-  // « listen » : ce que fait ▶. Lecteur intégré (complet seulement si le navigateur
-  // lui laisse voir la session Deezer) ou Deezer lui-même (écoute complète).
-  const state = { prefs: { open: touch ? "app" : "web", listen: touch ? "deezer" : "player" } };
+  const state = { prefs: { open: touch ? "app" : "web" } };
   const useApp = () => state.prefs.open === "app";
   const albumUrl = (id) => (useApp() ? `deezer://www.deezer.com/album/${id}` : `https://www.deezer.com/album/${id}`);
   const trackUrl = (id) => (useApp() ? `deezer://www.deezer.com/track/${id}` : `https://www.deezer.com/track/${id}`);
@@ -81,45 +79,19 @@
     h("span", { class: "select" }, h("select", { onchange: (e) => { setPref("open", e.target.value); location.reload(); } },
       h("option", { value: "app", selected: useApp() }, "l'appli Deezer"),
       h("option", { value: "web", selected: !useApp() }, "deezer.com (navigateur)"))),
-    h("div", { class: "web-listen" }, "Le bouton ", window.__dzIcon("play", "inline"), " joue dans ",
-      h("span", { class: "select" }, h("select", { onchange: (e) => setPref("listen", e.target.value) },
-        h("option", { value: "player", selected: state.prefs.listen !== "deezer" }, "le lecteur intégré"),
-        h("option", { value: "deezer", selected: state.prefs.listen === "deezer" }, "Deezer (écoute complète)")))),
     h("div", { class: "web-about" },
       "Projet personnel, non affilié à Deezer. Données : ",
       h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
       h("a", { href: "https://musicbrainz.org", target: "_blank", rel: "noopener" }, "MusicBrainz"), ", API Deezer."));
 
-  // --- Lecteur Deezer intégré ---------------------------------------------------------
-  // Le bouton ▶ joue l'œuvre (ses pistes) ou l'album dans le lecteur officiel de
-  // Deezer (widget.deezer.com), en bas de page, au-dessus de la recherche : la
-  // musique continue pendant qu'on navigue. Écoute complète si l'on est connecté
-  // à Deezer dans ce navigateur, sinon extraits de 30 secondes (règle de Deezer).
-  // L'iframe n'est jamais déplacée dans la page (la déplacer couperait le son).
-  const playerTitle = h("div", { class: "w-player-title" });
-  const playerOpen = h("a", { class: "w-player-open", rel: "noopener" }, "Ouvrir dans Deezer");
-  const playerFrame = h("iframe", { class: "w-player-frame", title: "Lecteur Deezer", allow: "autoplay; encrypted-media; clipboard-write", allowtransparency: "true" });
-  const player = h("section", { class: "w-player", "aria-label": "Lecteur", hidden: true },
-    h("div", { class: "w-player-bar" }, playerTitle, playerOpen,
-      h("button", { class: "w-player-close", type: "button", title: "Fermer le lecteur", "aria-label": "Fermer le lecteur", onclick: () => {
-        player.hidden = true; playerFrame.removeAttribute("src"); // arrête la lecture
-      } }, window.__dzIcon("x"))),
-    playerFrame);
-  const widgetUrl = ({ type, ids }) => `https://widget.deezer.com/widget/auto/${type}/${ids.join(",")}?tracklist=true&autoplay=true`;
+  // --- Écouter ------------------------------------------------------------------------
+  // ▶ ouvre le titre (le premier de l'œuvre, ou celui choisi) ou l'album dans
+  // l'appli Deezer ou sur deezer.com, où l'écoute est complète. (Le lecteur
+  // intégré de Deezer, limité à 30 s quand le navigateur bloque sa session, a été retiré.)
   function play(what) {
     if (!what?.ids?.length) return;
-    // Réglage « Deezer » : on ouvre le titre (le premier de l'œuvre) ou l'album
-    // directement dans l'appli ou sur deezer.com, où l'écoute est complète.
-    if (state.prefs.listen === "deezer") {
-      const url = what.type === "tracks" ? trackUrl(what.trackId || what.ids[0]) : albumUrl(what.albumId || what.ids[0]);
-      if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
-      return;
-    }
-    playerTitle.textContent = what.title || "";
-    playerOpen.href = what.trackId ? trackUrl(what.trackId) : albumUrl(what.albumId || what.ids[0]);
-    if (useApp()) playerOpen.removeAttribute("target"); else playerOpen.target = "_blank";
-    playerFrame.src = widgetUrl(what);
-    player.hidden = false;
+    const url = what.type === "tracks" ? trackUrl(what.trackId || what.ids[0]) : albumUrl(what.albumId || what.ids[0]);
+    if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
   }
 
   // --- Page ----------------------------------------------------------------------
@@ -146,7 +118,7 @@
       h, call, norm, lang: () => "fr",
       albumUrl, albumTarget: useApp() ? null : "_blank",
       openAlbum: () => {}, // le lien suffit (appli ou nouvel onglet)
-      play, player,
+      play,
       schedule: (now) => (now ? render() : scheduleRender()),
       prefs: () => state.prefs, setPref, homeFooter,
     });
