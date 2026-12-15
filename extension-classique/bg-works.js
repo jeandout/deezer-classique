@@ -572,6 +572,63 @@ async function ooOmni(q, offset = 0) {
   });
 }
 
+// Œuvres des compositeurs absents d'Open Opus (Rheinberger, Duruflé…) : recherche
+// d'œuvres MusicBrainz. Chaque mot doit figurer dans le titre (début de mot) ou
+// dans le nom du compositeur : « geistliche », « rheinberger geistliche ».
+// Les compositeurs d'Open Opus sont écartés (leurs œuvres viennent déjà d'Open
+// Opus), ainsi que les parties d'œuvres (« op. 69: No. 1 »).
+function mbWorkQuery(q) {
+  const words = norm(q).split(" ").filter((w) => w && !FR_STOP.has(w));
+  if (!words.length) return "";
+  return words.map((w) => `(work:${w}* OR artist:${w})`).join(" AND ");
+}
+
+function inOpenOpus(all, name) {
+  const n = norm(name);
+  const words = n.split(" ");
+  const last = words.pop(), first = words[0]?.[0];
+  return all.some((c) => {
+    const cn = norm(c.complete_name);
+    if (cn === n) return true;
+    const cw = cn.split(" ");
+    return cw.pop() === last && (!first || cw[0]?.[0] === first);
+  });
+}
+
+async function mbWorkSearch(q) {
+  const t = q.trim().replace(/[()":~^\\/!+\-*?[\]{}]/g, " ").trim();
+  if (t.length < 3) return { results: [] };
+  const query = mbWorkQuery(t);
+  if (!query) return { results: [] };
+  return cached(`mbws:${norm(t)}`, TTL.ooWorks, async () => {
+    const [d, all] = await Promise.all([
+      mb(`/work?query=${encodeURIComponent(query)}&limit=60`, true),
+      ooAllComposers().catch(() => []),
+    ]);
+    const seen = new Set();
+    const results = [];
+    for (const w of d.works || []) {
+      if (!w.title || w.title.includes(":")) continue;
+      const rel = (w.relations || []).find((r) => r.type === "composer" && r.artist?.id);
+      if (!rel) continue;
+      const a = rel.artist;
+      if (inOpenOpus(all, a.name)) continue;
+      const k = `${a.id}|${normTitle(w.title)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const sort = a["sort-name"] || a.name;
+      const last = sort.includes(",") ? sort.split(",")[0].trim() : a.name.split(" ").pop();
+      results.push({
+        composer: { id: `mb:${a.id}`, mbid: a.id, source: "mb", name: last, complete_name: a.name,
+          epoch: "", birth: "", death: "", portrait: "" },
+        work: { id: `mb:${w.id}`, title: w.title, subtitle: w.disambiguation || "", genre: guessGenre(w.type, w.title),
+          popular: false, recommended: false },
+      });
+    }
+    return { results };
+  });
+}
+
 async function ooEpoch(epoch) {
   return cached(`ooepoch:${epoch}`, TTL.ooComposers, async () =>
     ((await oo(`/composer/list/epoch/${encodeURIComponent(epoch)}.json`)).composers || []).map(compactComposer));
@@ -813,6 +870,7 @@ const worksHandlers = {
   ooPopularComposers: () => ooPopularComposers(),
   ooWorks: (msg) => (String(msg.composerId).startsWith("mb:") ? mbWorks(String(msg.composerId).slice(3)) : ooWorks(msg.composerId)),
   mbComposerSearch: (msg) => mbComposerSearch(msg.q),
+  mbWorkSearch: (msg) => mbWorkSearch(msg.q),
 };
 
 chrome.runtime.onConnect.addListener((port) => {
