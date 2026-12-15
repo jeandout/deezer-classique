@@ -18,6 +18,12 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(fetch(e.request.url, { cache: "no-cache" })
-    .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return res; })
+    .then((res) => {
+      // Page déplacée (ex. ancienne adresse github.io vers le nom de domaine) :
+      // une ouverture de page ne peut pas recevoir une réponse déjà redirigée,
+      // on renvoie donc le navigateur vers la nouvelle adresse.
+      if (res.redirected) return e.request.mode === "navigate" ? Response.redirect(res.url, 302) : res;
+      const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return res;
+    })
     .catch(() => caches.match(e.request)));
 });
