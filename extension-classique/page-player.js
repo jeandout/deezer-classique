@@ -71,9 +71,52 @@
     btn.click();
   }
 
+  // --- Télécommande : état du lecteur et commandes --------------------------
+  // dzPlayer est l'objet interne du lecteur de deezer.com (non documenté, mais
+  // stable depuis des années). L'état est envoyé chaque seconde pendant la
+  // lecture, et à chaque changement sinon : { kind: "state", state }.
+  function playerState() {
+    const d = window.dzPlayer;
+    if (!d?.getCurrentSong) return null;
+    const s = d.getCurrentSong();
+    if (!s || !s.SNG_ID) return { empty: true };
+    return {
+      id: String(s.SNG_ID), title: s.SNG_TITLE || "", version: s.VERSION || "", artist: s.ART_NAME || "",
+      album: s.ALB_TITLE || "", albumId: String(s.ALB_ID || ""),
+      cover: s.ALB_PICTURE ? `https://cdn-images.dzcdn.net/images/cover/${s.ALB_PICTURE}/112x112-000000-80-0-0.jpg` : "",
+      position: Number(d.getPosition()) || 0, duration: Number(d.getDuration()) || Number(s.DURATION) || 0,
+      playing: !!d.playing, index: d.getIndexSong?.() ?? 0, count: d.getNbSongs?.() ?? 0,
+    };
+  }
+  function control({ action, value }) {
+    const d = window.dzPlayer;
+    if (!d?.control) throw new Error("Lecteur Deezer introuvable");
+    if (action === "toggle") d.control.togglePause();
+    else if (action === "prev") d.control.prevSong();
+    else if (action === "next") d.control.nextSong();
+    else if (action === "seek") { const dur = Number(d.getDuration()); if (dur > 0) d.control.seek(Math.max(0, Math.min(1, Number(value) / dur))); }
+    setTimeout(sendState, 150);
+  }
+  let lastSent = "", lastAt = 0;
+  function sendState(force) {
+    const st = playerState();
+    if (!st) return;
+    const key = JSON.stringify({ ...st, position: Math.floor(st.position) });
+    const sig = JSON.stringify({ ...st, position: 0 });
+    // Pendant la lecture : chaque seconde ; sinon seulement quand quelque chose change.
+    if (!force && key === lastSent) return;
+    if (!force && !st.playing && sig === lastSent.replace(/"position":\d+/, '"position":0') && Date.now() - lastAt < 30000) return;
+    lastSent = key; lastAt = Date.now();
+    window.postMessage({ source: "dz-classique-player", kind: "state", state: st }, location.origin);
+  }
+  setInterval(sendState, 1000);
+
   window.addEventListener("message", (e) => {
     const m = e.data;
-    if (e.source !== window || !m || m.source !== "dz-classique" || m.cmd !== "play") return;
+    if (e.source !== window || !m || m.source !== "dz-classique") return;
+    if (m.cmd === "control") { try { control(m); } catch (err) { console.warn("[Deezer Classique]", err); } return; }
+    if (m.cmd === "state") return sendState(true);
+    if (m.cmd !== "play") return;
     play(m).then(
       () => window.postMessage({ source: "dz-classique-player", id: m.id, ok: true }, location.origin),
       (err) => window.postMessage({ source: "dz-classique-player", id: m.id, ok: false, error: String(err.message || err) }, location.origin));

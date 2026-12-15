@@ -51,3 +51,20 @@ window.addEventListener("message", (e) => {
     else if (m.portId) toSite({ kind: "port-disc", portId: m.portId });
   }
 });
+
+// Télécommande : état du lecteur Deezer (depuis l'extension) → site ; commandes
+// du site → extension. Site : { source: "dz-classique-site", cmd: "player-control",
+// action, value } ou { cmd: "player-get" } ; vers le site : { kind: "player", state }.
+chrome.runtime.onMessage.addListener((m) => {
+  if (m?.type === "playerState") toSite({ kind: "player", state: m.state });
+});
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (e.source !== window || m?.source !== "dz-classique-site") return;
+  try {
+    if (m.cmd === "player-control") chrome.runtime.sendMessage({ type: "playerControl", action: m.action, value: m.value }, () => void chrome.runtime.lastError);
+    if (m.cmd === "player-get") chrome.runtime.sendMessage({ type: "getPlayerState" }, (res) => {
+      if (!chrome.runtime.lastError && res?.ok && res.data) toSite({ kind: "player", state: res.data });
+    });
+  } catch {}
+});

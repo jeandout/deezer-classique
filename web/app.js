@@ -174,6 +174,69 @@
       steps);
   }
 
+  // --- Télécommande du lecteur Deezer (ordinateur, avec l'extension) -------------------
+  // Barre en bas du site, sur le modèle du lecteur de deezer.com : pochette, titre,
+  // artiste, précédent / lecture-pause / suivant, progression cliquable. L'état vient
+  // de l'onglet Deezer (relayé par l'extension), les commandes y retournent.
+  const fmt = (sec) => { sec = Math.max(0, Math.floor(sec || 0)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+  const toExt = (m) => window.postMessage({ source: "dz-classique-site", ...m }, location.origin);
+  const rc = {
+    cover: h("img", { class: "dz-rc-cover", alt: "" }),
+    title: h("div", { class: "dz-rc-title" }), artist: h("div", { class: "dz-rc-artist" }),
+    play: h("button", { class: "dz-rc-btn dz-rc-play", type: "button", title: "Lecture / pause", onclick: () => command("toggle") }),
+    elapsed: h("span", { class: "dz-rc-time" }), total: h("span", { class: "dz-rc-time" }),
+    active: h("div", { class: "dz-rc-active" }),
+    state: null, at: 0,
+  };
+  const rcTrack = h("div", { class: "dz-rc-track", role: "slider", "aria-label": "Position", tabindex: "0",
+    onclick: (e) => { const st = rc.state; if (!st?.duration) return; const r = rcTrack.getBoundingClientRect();
+      command("seek", ((e.clientX - r.left) / r.width) * st.duration); } },
+    h("div", { class: "dz-rc-rail" }), rc.active);
+  const remote = h("section", { class: "dz-rc", "aria-label": "Lecteur Deezer", hidden: true },
+    h("div", { class: "dz-rc-item" }, rc.cover, h("div", { class: "dz-rc-text" }, rc.title, rc.artist)),
+    h("div", { class: "dz-rc-center" },
+      h("div", { class: "dz-rc-buttons" },
+        h("button", { class: "dz-rc-btn", type: "button", title: "Précédent", "aria-label": "Précédent", onclick: () => command("prev") }, window.__dzIcon("skip-back")),
+        rc.play,
+        h("button", { class: "dz-rc-btn", type: "button", title: "Suivant", "aria-label": "Suivant", onclick: () => command("next") }, window.__dzIcon("skip-forward"))),
+      h("div", { class: "dz-rc-progress" }, rc.elapsed, rcTrack, rc.total)),
+    h("div", { class: "dz-rc-side" }));
+  function command(action, value) {
+    toExt({ cmd: "player-control", action, value });
+    // Réponse immédiate à l'écran, corrigée par l'état suivant de Deezer.
+    if (rc.state && action === "toggle") showRemote({ ...rc.state, playing: !rc.state.playing, position: livePos() });
+    if (rc.state && action === "seek") showRemote({ ...rc.state, position: value });
+  }
+  const livePos = () => { const st = rc.state; if (!st) return 0;
+    return Math.min(st.duration || Infinity, st.position + (st.playing ? (Date.now() - rc.at) / 1000 : 0)); };
+  function paintProgress() {
+    const st = rc.state; if (!st) return;
+    const pos = livePos();
+    rc.elapsed.textContent = fmt(pos); rc.total.textContent = fmt(st.duration);
+    rc.active.style.width = st.duration ? `${(pos / st.duration) * 100}%` : "0";
+  }
+  function showRemote(st) {
+    if (!st || st.empty) { remote.hidden = true; rc.state = null; return; }
+    const changed = st.id !== rc.state?.id;
+    rc.state = st; rc.at = Date.now();
+    remote.hidden = false;
+    if (changed) {
+      rc.cover.src = st.cover || ""; rc.cover.hidden = !st.cover;
+      rc.title.textContent = st.title + (st.version ? ` ${st.version}` : "");
+      rc.title.title = rc.title.textContent;
+      rc.artist.textContent = st.artist; rc.artist.title = [st.artist, st.album].filter(Boolean).join(" — ");
+    }
+    rc.play.replaceChildren(window.__dzIcon(st.playing ? "pause" : "play"));
+    rc.play.setAttribute("aria-label", st.playing ? "Pause" : "Lecture");
+    paintProgress();
+  }
+  setInterval(() => { if (rc.state?.playing) paintProgress(); }, 500);
+  addEventListener("message", (e) => {
+    const m = e.data;
+    if (e.source === window && m?.source === "dz-classique-ext" && m.kind === "player") showRemote(m.state);
+  });
+  if (!touch && hasExtension()) toExt({ cmd: "player-get" });
+
   // --- Page ----------------------------------------------------------------------
   const worksEl = h("div", { class: "w-host" });
   const panel = h("main", { class: "panel open web" },
@@ -200,7 +263,7 @@
       h, call, norm, lang: () => "fr",
       albumUrl, albumTarget: useApp() ? null : "_blank",
       openAlbum: () => {}, // le lien suffit (appli ou nouvel onglet)
-      play,
+      play, player: remote,
       schedule: (now) => (now ? render() : scheduleRender()),
       prefs: () => state.prefs, setPref, homeFooter,
     });
