@@ -1010,13 +1010,11 @@ window.__dzWorks = function createWorks(ctx) {
     }
     return { nodes, shown, groups: ordered.length };
   }
-  // Œuvres affichées dans la recherche : celles d'Open Opus d'abord, avec quelques
-  // places gardées pour les compositeurs absents d'Open Opus (MusicBrainz).
+  // Œuvres affichées dans la recherche : celles d'Open Opus, puis à part celles des
+  // compositeurs absents d'Open Opus (MusicBrainz).
   function searchWorks() {
     const ooHits = S.workHits || [], mbHits = S.mbWorkHits || [];
-    const nMb = Math.min(mbHits.length, Math.max(3, 8 - ooHits.length));
-    const shown = [...ooHits.slice(0, 8 - nMb), ...mbHits.slice(0, nMb)];
-    return { shown, more: ooHits.length + mbHits.length > shown.length || ooHits.length === 20 };
+    return { oo: ooHits.slice(0, 8), mb: mbHits.slice(0, 6), more: ooHits.length > 8 || ooHits.length === 20 || mbHits.length > 6 };
   }
 
   function patchSearch(r) {
@@ -1025,15 +1023,17 @@ window.__dzWorks = function createWorks(ctx) {
     const section = (title, body, more) => h("section", { class: "w-section" }, h("div", { class: "w-section-head" }, h("h3", {}, title), more || ""), body);
     r.results.replaceChildren(...[
       searching && S.results.length ? section("Compositeurs", h("div", { class: "w-composers" }, S.results.map(composerCard))) : "",
-      searching && works.shown.length ? section("Œuvres", h("div", { class: "w-works" }, works.shown.map((x) => workRow(x.composer, x.work))),
+      searching && works.oo.length ? section("Œuvres", h("div", { class: "w-works" }, works.oo.map((x) => workRow(x.composer, x.work))),
         works.more ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres", window.__dzIcon("arrow-right")) : "") : "",
+      searching && works.mb.length ? section("Œuvres d'autres compositeurs", h("div", { class: "w-works" }, works.mb.map((x) => workRow(x.composer, x.work))),
+        !works.oo.length && works.more ? h("button", { class: "link small", onclick: () => openOmni(S.q.trim()) }, "toutes les œuvres", window.__dzIcon("arrow-right")) : "") : "",
       searching && S.artistHits?.length ? section("Interprètes", h("div", { class: "w-composers" }, S.artistHits.slice(0, 6).map(artistCard))) : "",
       searching && S.labelHits?.length ? section("Labels", h("div", { class: "w-works" }, S.labelHits.slice(0, 6).map((l) =>
         h("button", { class: "w-work", onclick: () => openLabels([l.id]) },
           h("div", {}, h("div", { class: "strong" }, l.name), h("div", { class: "muted small" }, [l.disambiguation, l.type, l.country, l.begin && year4(l.begin)].filter(Boolean).join(" · "))),
           h("span", { class: "tag" }, "Label"))))) : "",
       S.searching ? h("div", { class: "muted small" }, "Recherche…") : "",
-      searching && !S.searching && !S.results.length && !works.shown.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
+      searching && !S.searching && !S.results.length && !works.oo.length && !works.mb.length && !S.artistHits?.length && !S.labelHits?.length ? h("div", { class: "muted" }, "Aucun résultat.") : "",
       !searching && !S.searching ? h("div", { class: "muted" }, "Tapez au moins 3 lettres.") : "",
     ].flat());
   }

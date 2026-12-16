@@ -595,36 +595,58 @@ function inOpenOpus(all, name) {
   });
 }
 
+// Les grands compositeurs (Bach, Hugo Wolf…) occupent souvent toute la première
+// page de résultats, surtout avec les parties de leurs recueils. On relance alors
+// la recherche en les excluant, jusqu'à 3 fois, pour atteindre les autres
+// (« geistliche » : Rheinberger n'apparaît qu'au troisième passage).
+const MB_WORK_ROUNDS = 3;
+const MB_WORK_WANTED = 20;
+
 async function mbWorkSearch(q) {
   const t = q.trim().replace(/[()":~^\\/!+\-*?[\]{}]/g, " ").trim();
   if (t.length < 3) return { results: [] };
-  const query = mbWorkQuery(t);
-  if (!query) return { results: [] };
-  return cached(`mbws:${norm(t)}`, TTL.ooWorks, async () => {
-    const [d, all] = await Promise.all([
-      mb(`/work?query=${encodeURIComponent(query)}&limit=60`, true),
-      ooAllComposers().catch(() => []),
-    ]);
-    const seen = new Set();
+  const base = mbWorkQuery(t);
+  if (!base) return { results: [] };
+  return cached(`mbws2:${norm(t)}`, TTL.ooWorks, async () => {
+    const all = await ooAllComposers().catch(() => []);
+    const seen = new Set(), excluded = new Set();
     const results = [];
-    for (const w of d.works || []) {
-      if (!w.title || w.title.includes(":")) continue;
-      const rel = (w.relations || []).find((r) => r.type === "composer" && r.artist?.id);
-      if (!rel) continue;
-      const a = rel.artist;
-      if (inOpenOpus(all, a.name)) continue;
-      const k = `${a.id}|${normTitle(w.title)}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      const sort = a["sort-name"] || a.name;
-      const last = sort.includes(",") ? sort.split(",")[0].trim() : a.name.split(" ").pop();
-      results.push({
-        composer: { id: `mb:${a.id}`, mbid: a.id, source: "mb", name: last, complete_name: a.name,
-          epoch: "", birth: "", death: "", portrait: "" },
-        work: { id: `mb:${w.id}`, title: w.title, subtitle: w.disambiguation || "", genre: guessGenre(w.type, w.title),
-          popular: false, recommended: false },
-      });
+    for (let round = 0; round < MB_WORK_ROUNDS; round++) {
+      const query = excluded.size
+        ? `(${base}) AND NOT artist:(${[...excluded].map((n) => `"${n.replace(/"/g, "")}"`).join(" OR ")})`
+        : base;
+      const d = await mb(`/work?query=${encodeURIComponent(query)}&limit=100`, true);
+      const before = excluded.size;
+      for (const w of d.works || []) {
+        const rel = (w.relations || []).find((r) => r.type === "composer" && r.artist?.id);
+        if (!rel) continue;
+        const a = rel.artist;
+        if (inOpenOpus(all, a.name)) { excluded.add(a.name); continue; }
+        if (!w.title || w.title.includes(":")) continue;
+        const k = `${a.id}|${normTitle(w.title)}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const sort = a["sort-name"] || a.name;
+        const last = sort.includes(",") ? sort.split(",")[0].trim() : a.name.split(" ").pop();
+        results.push({
+          composer: { id: `mb:${a.id}`, mbid: a.id, source: "mb", name: last, complete_name: a.name,
+            epoch: "", birth: "", death: "", portrait: "" },
+          work: { id: `mb:${w.id}`, title: w.title, subtitle: w.disambiguation || "", genre: guessGenre(w.type, w.title),
+            popular: false, recommended: false },
+        });
+      }
+      // Tout est vu, assez d'œuvres trouvées, ou plus rien à exclure : on s'arrête.
+      if ((d.works || []).length < 100 || results.length >= MB_WORK_WANTED || excluded.size === before) break;
     }
+    // D'abord les titres qui contiennent les mots exacts, puis ceux qui portent un
+    // numéro de catalogue (op. 69, WoO…) : signe d'une œuvre de concert.
+    const words = norm(t).split(" ").filter((w) => w && !FR_STOP.has(w));
+    const rank = (x) => {
+      const title = normTitle(x.work.title).split(" ");
+      const all = `${title.join(" ")} ${norm(x.composer.complete_name)}`.split(" ");
+      return (words.every((w) => all.includes(w)) ? 2 : 0) + (CATALOG_RE.test(title.join(" ")) ? 1 : 0);
+    };
+    results.sort((x, y) => rank(y) - rank(x));
     return { results };
   });
 }
