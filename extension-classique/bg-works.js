@@ -586,57 +586,57 @@ function mbWorkQuery(q) {
 function inOpenOpus(all, name) {
   const n = norm(name);
   const words = n.split(" ");
-  const last = words.pop(), first = words[0]?.[0];
+  const last = words.pop();
   return all.some((c) => {
     const cn = norm(c.complete_name);
     if (cn === n) return true;
     const cw = cn.split(" ");
-    return cw.pop() === last && (!first || cw[0]?.[0] === first);
+    // « Joseph Haydn » = « Franz Joseph Haydn » : même nom, un prénom en commun
+    // (mais « Johann Michael Haydn » reste à part).
+    return cw.pop() === last && (!words.length || words.some((w) => (w.length === 1 ? cw.some((x) => x[0] === w) : cw.includes(w))));
   });
 }
 
-// Les grands compositeurs (Bach, Hugo Wolf…) occupent souvent toute la première
-// page de résultats, surtout avec les parties de leurs recueils. On relance alors
-// la recherche en les excluant, jusqu'à 3 fois, pour atteindre les autres
-// (« geistliche » : Rheinberger n'apparaît qu'au troisième passage).
-const MB_WORK_ROUNDS = 3;
-const MB_WORK_WANTED = 20;
-
+// Les grands compositeurs (Bach, Hugo Wolf…) occupent souvent toutes les premières
+// pages de résultats, surtout avec les parties de leurs recueils : sur
+// « geistliche », les 100 premières œuvres sont toutes d'eux. On les exclut donc
+// d'emblée, tous les compositeurs d'Open Opus en une seule requête (URL d'environ
+// 7 Ko, acceptée par MusicBrainz) : une seule requête ménage la limite de débit.
 async function mbWorkSearch(q) {
   const t = q.trim().replace(/[()":~^\\/!+\-*?[\]{}]/g, " ").trim();
   if (t.length < 3) return { results: [] };
   const base = mbWorkQuery(t);
   if (!base) return { results: [] };
-  return cached(`mbws2:${norm(t)}`, TTL.ooWorks, async () => {
+  return cached(`mbws3:${norm(t)}`, TTL.ooWorks, async () => {
     const all = await ooAllComposers().catch(() => []);
-    const seen = new Set(), excluded = new Set();
+    const names = [...new Set(all.map((c) => c.complete_name.replace(/"/g, "")).filter(Boolean))];
+    const query = names.length ? `(${base}) AND NOT artist:(${names.map((n) => `"${n}"`).join(" OR ")})` : base;
+    let d;
+    try { d = await mb(`/work?query=${encodeURIComponent(query)}&limit=100`, true); }
+    catch (e) {
+      // Requête refusée pour sa longueur (et non pour le débit) : sans exclusion.
+      if (/surcharg/.test(e.message) || query === base) throw e;
+      d = await mb(`/work?query=${encodeURIComponent(base)}&limit=100`, true);
+    }
+    const seen = new Set();
     const results = [];
-    for (let round = 0; round < MB_WORK_ROUNDS; round++) {
-      const query = excluded.size
-        ? `(${base}) AND NOT artist:(${[...excluded].map((n) => `"${n.replace(/"/g, "")}"`).join(" OR ")})`
-        : base;
-      const d = await mb(`/work?query=${encodeURIComponent(query)}&limit=100`, true);
-      const before = excluded.size;
-      for (const w of d.works || []) {
-        const rel = (w.relations || []).find((r) => r.type === "composer" && r.artist?.id);
-        if (!rel) continue;
-        const a = rel.artist;
-        if (inOpenOpus(all, a.name)) { excluded.add(a.name); continue; }
-        if (!w.title || w.title.includes(":")) continue;
-        const k = `${a.id}|${normTitle(w.title)}`;
-        if (seen.has(k)) continue;
-        seen.add(k);
-        const sort = a["sort-name"] || a.name;
-        const last = sort.includes(",") ? sort.split(",")[0].trim() : a.name.split(" ").pop();
-        results.push({
-          composer: { id: `mb:${a.id}`, mbid: a.id, source: "mb", name: last, complete_name: a.name,
-            epoch: "", birth: "", death: "", portrait: "" },
-          work: { id: `mb:${w.id}`, title: w.title, subtitle: w.disambiguation || "", genre: guessGenre(w.type, w.title),
-            popular: false, recommended: false },
-        });
-      }
-      // Tout est vu, assez d'œuvres trouvées, ou plus rien à exclure : on s'arrête.
-      if ((d.works || []).length < 100 || results.length >= MB_WORK_WANTED || excluded.size === before) break;
+    for (const w of d.works || []) {
+      const rel = (w.relations || []).find((r) => r.type === "composer" && r.artist?.id);
+      if (!rel) continue;
+      const a = rel.artist;
+      if (inOpenOpus(all, a.name)) continue;
+      if (!w.title || w.title.includes(":")) continue;
+      const k = `${a.id}|${normTitle(w.title)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const sort = a["sort-name"] || a.name;
+      const last = sort.includes(",") ? sort.split(",")[0].trim() : a.name.split(" ").pop();
+      results.push({
+        composer: { id: `mb:${a.id}`, mbid: a.id, source: "mb", name: last, complete_name: a.name,
+          epoch: "", birth: "", death: "", portrait: "" },
+        work: { id: `mb:${w.id}`, title: w.title, subtitle: w.disambiguation || "", genre: guessGenre(w.type, w.title),
+          popular: false, recommended: false },
+      });
     }
     // D'abord les titres qui contiennent les mots exacts, puis ceux qui portent un
     // numéro de catalogue (op. 69, WoO…) : signe d'une œuvre de concert.
