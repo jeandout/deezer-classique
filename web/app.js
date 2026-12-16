@@ -73,16 +73,58 @@
   addEventListener("appinstalled", () => { installPrompt = null; updateInstall(); });
   updateInstall();
 
-  const homeFooter = () => h("div", { class: "pref small muted web-pref" },
-    installEl,
-    "Ouvrir les albums dans ",
-    h("span", { class: "select" }, h("select", { onchange: (e) => { setPref("open", e.target.value); location.reload(); } },
-      h("option", { value: "app", selected: useApp() }, "l'appli Deezer"),
-      h("option", { value: "web", selected: !useApp() }, "deezer.com (navigateur)"))),
-    h("div", { class: "web-about" },
-      "Projet personnel, non affilié à Deezer. Données : ",
-      h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
-      h("a", { href: "https://musicbrainz.org", target: "_blank", rel: "noopener" }, "MusicBrainz"), ", API Deezer."));
+  // --- Réglages (roue dentée de l'en-tête) ----------------------------------------
+  // Installation, ouverture des albums, extension Chrome et sources : un panneau
+  // qui monte du bas sur téléphone, une fenêtre sous la roue sur ordinateur.
+  const row = (icon, title, sub, ...rest) => h("div", { class: "set-row" },
+    h("span", { class: "set-ic" }, window.__dzIcon(icon)),
+    h("div", { class: "set-text" }, h("div", { class: "strong" }, title), sub ? h("div", { class: "muted small" }, sub) : ""),
+    ...rest);
+  const openSeg = () => h("div", { class: "set-seg", role: "group", "aria-label": "Ouvrir les albums dans" },
+    [["app", "L'appli Deezer"], ["web", "deezer.com"]].map(([v, label]) => h("button", { type: "button", "aria-pressed": String(useApp() === (v === "app")),
+      onclick: () => { if ((v === "app") === useApp()) return; setPref("open", v); setTimeout(() => location.reload(), 150); } }, label)));
+  const extSteps = h("ol", { class: "web-ext-steps", hidden: true },
+    h("li", {}, h("a", { href: "deezer-classique-extension.zip", download: "" }, "Téléchargez l'extension"), " et décompressez le fichier .zip."),
+    h("li", {}, "Dans Chrome, ouvrez ", h("code", {}, "chrome://extensions"), " et activez le « Mode développeur »."),
+    h("li", {}, "« Charger l'extension non empaquetée », puis choisissez le dossier décompressé."),
+    h("li", {}, "Sur deezer.com, le bouton « Classique » ouvre la même recherche, et ▶ y joue les titres en entier."));
+  const extRow = () => row("puzzle", "Extension Chrome",
+    hasExtension() ? `Installée${window.__dzExt?.version ? ` (version ${window.__dzExt.version})` : ""} : ▶ joue les titres en entier dans deezer.com`
+      : "Écoute complète dans deezer.com, sur ordinateur",
+    hasExtension() ? "" : h("button", { class: "btn", type: "button", onclick: () => { extSteps.hidden = !extSteps.hidden; } }, "Comment"));
+  const settingsBody = h("div", { class: "set-body" });
+  function fillSettings() {
+    settingsBody.replaceChildren(
+      h("div", { class: "set-row set-install" }, h("span", { class: "set-ic" }, window.__dzIcon("download")),
+        h("div", { class: "set-text" }, h("div", { class: "strong" }, "Application"), h("div", { class: "muted small" }, "Icône sur l'écran d'accueil, plein écran"), installEl)),
+      h("div", { class: "set-block" },
+        row("external-link", "Ouvrir les albums dans", "La page se recharge après un changement"), openSeg()),
+      touch ? "" : h("div", { class: "set-block" }, extRow(), extSteps),
+      row("info", "À propos", "Projet personnel, non affilié à Deezer."),
+      h("p", { class: "muted small set-about" }, "Données : ",
+        h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
+        h("a", { href: "https://musicbrainz.org", target: "_blank", rel: "noopener" }, "MusicBrainz"), ", API Deezer."));
+  }
+  const settingsBtn = h("button", { class: "icon-btn set-btn", type: "button", title: "Réglages", "aria-label": "Réglages",
+    "aria-expanded": "false", "aria-controls": "dz-settings", onclick: () => toggleSettings() }, window.__dzIcon("settings"));
+  const settings = h("div", { class: "set-sheet", id: "dz-settings", role: "dialog", "aria-label": "Réglages", hidden: true },
+    h("div", { class: "set-head" }, h("b", {}, "Réglages"),
+      h("button", { class: "icon-btn", type: "button", "aria-label": "Fermer", onclick: () => toggleSettings(false) }, window.__dzIcon("x"))),
+    settingsBody);
+  const scrim = h("div", { class: "set-scrim", hidden: true, onclick: () => toggleSettings(false) });
+  function toggleSettings(open = settings.hidden) {
+    if (open) fillSettings();
+    settings.hidden = scrim.hidden = !open;
+    // Grand écran : la fenêtre s'ouvre sous la roue dentée.
+    if (open && matchMedia("(min-width: 640px)").matches) {
+      const b = settingsBtn.getBoundingClientRect();
+      settings.style.left = `${Math.max(16, Math.min(b.left - 16, innerWidth - settings.offsetWidth - 16))}px`;
+      settings.style.top = `${b.bottom + 8}px`;
+    } else settings.style.left = settings.style.top = "";
+    settingsBtn.setAttribute("aria-expanded", String(open));
+    if (open) settings.querySelector("button")?.focus(); else settingsBtn.focus({ preventScroll: true });
+  }
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !settings.hidden) toggleSettings(false); });
 
   // --- Écouter ------------------------------------------------------------------------
   // ▶ ouvre le titre (le premier de l'œuvre, ou celui choisi) ou l'album dans
@@ -243,10 +285,14 @@
     h("header", { class: "head" },
       h("div", { class: "head-title" },
         h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
-          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small" }, " · recherche pour Deezer")))),
+          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small head-sub" }, " · recherche pour Deezer"))),
+      settingsBtn),
     extHint,
     worksEl);
-  document.body.append(panel, toastEl);
+  // works.js range l'en-tête et le bandeau de l'extension dans sa coque
+  // (sur grand écran, l'en-tête partage la ligne du menu et de la recherche).
+  const [headEl] = panel.children;
+  document.body.append(panel, scrim, settings, toastEl);
 
   let works = null, pending = false;
   function render() { works.render(worksEl); }
@@ -265,7 +311,7 @@
       openAlbum: () => {}, // le lien suffit (appli ou nouvel onglet)
       play, player: remote,
       schedule: (now) => (now ? render() : scheduleRender()),
-      prefs: () => state.prefs, setPref, homeFooter,
+      prefs: () => state.prefs, setPref, homeFooter: null, header: headEl, banner: extHint,
     });
     render();
   });

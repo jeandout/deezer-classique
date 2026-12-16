@@ -21,7 +21,7 @@
     /* Pas de zoom par double appui (le pincement reste possible) : un double
        appui sur une puce zoomait la page, coupée à gauche, sans la barre du bas. */
     html { touch-action: manipulation; }
-    .panel.web { position: fixed; inset: 0; width: auto; display: flex; border: 0; box-shadow: none;
+    .panel.web { position: fixed; inset: 0; z-index: 1; width: auto; display: flex; border: 0; box-shadow: none;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     .panel.web .head { padding-top: var(--sp-md); }
     .brand { font-weight: var(--fw-black); }
@@ -69,9 +69,43 @@
     .dz-rc-active { background: var(--acc); }
     .dz-rc-track:hover .dz-rc-rail, .dz-rc-track:hover .dz-rc-active { top: 4px; height: 4px; border-radius: 2px; }
     @media (max-width: 760px) { .dz-rc { grid-template-columns: minmax(0, 1fr) auto; } .dz-rc-side { display: none; } .dz-rc-progress { display: none; } }
-    .web-install { flex-basis: 100%; }
-    .web-install:not(:empty) { margin-bottom: var(--sp-sm); }
-    .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; }
+    /* Réglages : roue dentée de l'en-tête */
+    .set-btn { flex: none; width: var(--ctl); height: var(--ctl); color: var(--mut); }
+    .set-btn:hover, .set-btn[aria-expanded=true] { background: var(--bg3); color: var(--fg); }
+    .set-btn .ico { width: 22px; height: 22px; }
+    .set-scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); }
+    .set-scrim[hidden], .set-sheet[hidden] { display: none; }
+    .set-sheet { font-family: var(--font), sans-serif; position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto;
+      padding: var(--sp-sm) var(--sp-xl) calc(var(--sp-2xl) + env(safe-area-inset-bottom)); background: var(--bg2); color: var(--fg);
+      border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--sh-lg); font-size: var(--fs-md); line-height: var(--lh); }
+    .set-head { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-sm) 0; }
+    .set-head b { font-size: var(--fs-xl); }
+    .set-body > * { border-top: 1px solid var(--line); }
+    .set-body > :first-child { border-top: 0; }
+    .set-body > .set-about { border-top: 0; margin: 0 0 0 calc(36px + var(--sp-md)); }
+    .set-row { display: flex; align-items: center; gap: var(--sp-md); padding: var(--sp-md) 0; }
+    .set-block > .set-row { border: 0; }
+    .set-block { padding-bottom: var(--sp-md); }
+    .set-ic { flex: none; align-self: flex-start; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--bg3); color: var(--link); display: grid; place-items: center; }
+    .set-text { flex: 1; min-width: 0; }
+    .set-row .btn { flex: none; background: var(--bg3); color: var(--fg); height: var(--ctl-sm); padding: 0 var(--sp-lg); font-size: var(--fs-sm); }
+    .set-seg { display: flex; gap: var(--sp-3xs); padding: var(--sp-3xs); border-radius: var(--r-pill); background: var(--bg3); }
+    .set-seg button { flex: 1; height: var(--ctl-sm); border: 0; border-radius: var(--r-pill); background: none; color: var(--mut); font-weight: var(--fw-medium); cursor: pointer; }
+    .set-seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); }
+    .set-sheet a { color: var(--link); }
+    .set-sheet .web-ext-steps { margin-top: var(--sp-sm); font-size: var(--fs-sm); }
+    .set-sheet code { font-size: var(--fs-xs); background: var(--bg3); padding: 1px var(--sp-2xs); border-radius: var(--r-xs); }
+    /* Bloc d'installation : vide quand l'appli est déjà installée ou que le navigateur ne le propose pas */
+    .set-install:has(.web-install:empty) { display: none; }
+    .web-install { margin-top: var(--sp-sm); }
+    .web-install .btn { height: var(--ctl-sm); font-size: var(--fs-sm); }
+    .web-install-help { margin-top: var(--sp-sm); line-height: 1.5; font-size: var(--fs-sm); color: var(--mut); }
+    @media (min-width: 640px) {
+      .set-scrim { background: transparent; }
+      .set-sheet { right: auto; bottom: auto; width: 380px; max-height: calc(100vh - 96px);
+        border-radius: var(--r-xl); padding-bottom: var(--sp-lg); }
+    }
+    @media (max-width: 480px) { .head-sub { display: none; } }
   </style>
 </head>
 <body>
