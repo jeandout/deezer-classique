@@ -20,6 +20,10 @@ window.__dzIcon = (() => {
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+    settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+    "external-link": '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    puzzle: '<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   };
   // Renvoie un <span class="ico …"> contenant l'icône (taille réglée en CSS).
   return (name, cls = "") => {
@@ -667,7 +671,10 @@ window.__dzWorks = function createWorks(ctx) {
     const view = h("div", { class: "w-view" });
     const tabs = TABS.map(([id, label, ic]) => h("button", { class: "w-tab", "data-tab": id, onclick: () => openTab(id) },
       window.__dzIcon(ic, "w-tab-icon"), h("span", { class: "w-tab-label" }, label)));
+    // Sur grand écran, l'en-tête du site (ctx.header), le menu et la recherche
+    // partagent la ligne du haut (voir .w-shell dans styles.js).
     const root = h("div", { class: "w-shell" },
+      ctx.header || "", ctx.banner || "",
       view,
       ctx.player || "", // télécommande du lecteur Deezer (site) : construite une fois, jamais déplacée
       h("div", { class: "w-searchbar", role: "search" }, input),
@@ -831,8 +838,28 @@ window.__dzWorks = function createWorks(ctx) {
     (r.pickChips || (r.pickChips = [])).push({ row, v, btn });
     return btn;
   }
+  // Raccourcis de l'accueil : les combinaisons de filtres ouvertes le plus souvent
+  // (à partir de la 2e fois), retenues par le navigateur. Le × d'un raccourci
+  // efface son historique : il ne revient que s'il est de nouveau ouvert 2 fois.
+  const SHORTCUT_KEY = "dzc-shortcuts", SHORTCUT_MIN = 2, SHORTCUT_MAX = 6;
+  const loadShortcuts = () => { try { return JSON.parse(localStorage.getItem(SHORTCUT_KEY)) || {}; } catch { return {}; } };
+  const saveShortcuts = (m) => { try { localStorage.setItem(SHORTCUT_KEY, JSON.stringify(m)); } catch {} };
+  const pickKey = (p) => JSON.stringify([...PICK_ROWS.map((k) => [...p[k]].sort()), !!p.essential]);
+  function recordShortcut(p) {
+    const m = loadShortcuts(), k = pickKey(p);
+    m[k] = { pick: p, label: pickLabel(p), n: (m[k]?.n || 0) + 1, last: Date.now() };
+    // On garde les 30 plus récents pour que la liste ne grossisse pas sans fin.
+    const keep = Object.entries(m).sort((a, b) => b[1].last - a[1].last).slice(0, 30);
+    saveShortcuts(Object.fromEntries(keep));
+  }
+  function topShortcuts() {
+    return Object.entries(loadShortcuts()).filter(([, v]) => v.n >= SHORTCUT_MIN && v.pick)
+      .sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, SHORTCUT_MAX);
+  }
+  function removeShortcut(k) { const m = loadShortcuts(); delete m[k]; saveShortcuts(m); }
   function openPick() {
     const p = S.pick;
+    recordShortcut(p);
     openBrowse(pickLabel(p) || "Toutes les œuvres", Object.fromEntries(Object.entries(pickSel(p)).map(([k, set]) => [k, [...set]])), { essential: p.essential });
   }
   let pickCountsKey = "", pickCounts = null;
@@ -865,27 +892,67 @@ window.__dzWorks = function createWorks(ctx) {
       h("button", { class: "btn primary", disabled: total === 0, onclick: openPick }, "Voir les œuvres", window.__dzIcon("arrow-right")));
   }
 
-  // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue.
+  // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue,
+  // rangés par famille dans des onglets (une famille visible à la fois). Chaque
+  // onglet compte ses choix cochés ; ils se croisent d'un onglet à l'autre.
+  const PICK_TABS = [
+    ["type", "Type d'œuvre", () => TYPE_SHORTCUTS.map(([label]) => label)],
+    ["instrument", "Instrument", () => INSTRUMENT_SHORTCUTS],
+    ["formation", "Formation", () => FORMATIONS],
+    ["genre", "Genre", () => Object.values(GENRES)],
+    ["essential", "Sélection", () => ["★ Les incontournables"]],
+  ];
   function buildWorks(r) {
     r.pickBar = h("div", { class: "w-pickbar", hidden: true });
-    const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
+    r.famTabs = PICK_TABS.map(([id, label]) => h("button", { class: "w-ftab", role: "tab", type: "button", "data-fam": id,
+      onclick: () => { S.homeTab = id; patchWorks(r); } }, label, h("span", { class: "w-ftab-n" })));
+    r.famPanels = PICK_TABS.map(([id, , values]) => h("div", { class: "chips w-fpanel", role: "tabpanel", "data-fam": id },
+      values().map((v) => pickChip(r, id, v))));
     r.root.append(h("div", { class: "w-scroll" },
       h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
         h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue", window.__dzIcon("arrow-right"))),
-      h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
-      h("div", { class: "w-chiprows" },
-        row("Type d'œuvre", TYPE_SHORTCUTS.map(([label]) => pickChip(r, "type", label))),
-        row("Instrument", INSTRUMENT_SHORTCUTS.map((i) => pickChip(r, "instrument", i))),
-        row("Formation", FORMATIONS.map((f) => pickChip(r, "formation", f))),
-        row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
-        row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
+      r.shortcuts = h("div", { class: "w-shortcuts", "aria-label": "Raccourcis" }),
+      h("div", { class: "muted small" }, "Les choix se croisent d'un onglet à l'autre : Orgue + Concertos = concertos pour orgue."),
+      h("div", { class: "w-picker" },
+        h("div", { class: "w-ftabs", role: "tablist", "aria-label": "Familles de filtres" }, r.famTabs),
+        r.famPanels),
       r.pickBar,
-      // Réglages propres à l'extension ou à l'application web (dont l'installation).
-      ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
+      // Extension : réglage en bas de l'accueil (le site a sa roue dentée).
+      ctx.homeFooter === null ? "" : ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
         h("input", { type: "checkbox", checked: ctx.prefs().inApp !== false, onchange: (e) => ctx.setPref("inApp", e.target.checked) }),
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
   }
-  function patchWorks(r) { patchPick(r); }
+  function patchWorks(r) {
+    const cur = S.homeTab || "type";
+    r.famTabs.forEach((t) => {
+      const id = t.dataset.fam, on = id === cur;
+      t.classList.toggle("on", on);
+      t.setAttribute("aria-selected", on);
+      const n = r.pickChips.filter((c) => c.row === id && pickHas(S.pick, c.row, c.v)).length;
+      t.lastChild.textContent = n ? String(n) : "";
+    });
+    r.famPanels.forEach((p) => { p.hidden = p.dataset.fam !== cur; });
+    patchShortcuts(r);
+    patchPick(r);
+  }
+  let shortcutsKey = null;
+  function patchShortcuts(r) {
+    const list = topShortcuts();
+    const key = `${INDEX?.length}|${JSON.stringify(list.map(([k]) => k))}`;
+    if (key === shortcutsKey && r.shortcuts.childElementCount === list.length) return;
+    shortcutsKey = key;
+    const count = (p) => { const sel = pickSel(p); return INDEX.reduce((n, x) => n + (indexPass(x, sel, p.essential) ? 1 : 0), 0); };
+    r.shortcuts.hidden = !list.length;
+    r.shortcuts.replaceChildren(...list.map(([k, v]) => {
+      const n = INDEX ? count(v.pick) : null;
+      return h("div", { class: "w-shortcut" },
+        h("button", { class: "w-shortcut-open", type: "button", onclick: () => { S.pick = { ...PICK_NONE, ...v.pick }; openPick(); } },
+          h("span", { class: "strong" }, v.label || "Toutes les œuvres"),
+          h("span", { class: "muted small" }, n == null ? `ouvert ${v.n} fois` : `${n} œuvre${n > 1 ? "s" : ""}`)),
+        h("button", { class: "w-shortcut-x", type: "button", title: "Retirer ce raccourci", "aria-label": `Retirer le raccourci ${v.label}`,
+          onclick: () => { removeShortcut(k); patchShortcuts(r); } }, window.__dzIcon("x")));
+    }));
+  }
 
   // Résultats de la barre de recherche (compositeurs, œuvres, interprètes, labels).
   function buildSearch(r) {
