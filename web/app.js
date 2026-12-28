@@ -339,7 +339,7 @@
     h("header", { class: "head" },
       h("div", { class: "head-title" },
         h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
-          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small head-sub" }, " · recherche pour Deezer et Spotify"))),
+          h("span", { class: "brand" }, "🎼 Classique"))),
       settingsBtn),
     extHint,
     worksEl);
