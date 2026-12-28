@@ -4,7 +4,7 @@ window.__dzClassiqueCSS = `
   all: initial;
   /* Valeurs par défaut (thème sombre de Deezer), remplacées par celles de la page */
   --font: "Deezer Product", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --bg: #121216; --fg: #ffffff; --acc: #a238ff;
+  --bg: #121216; --fg: #ffffff; --acc: #2670f0;
   --bg2: color-mix(in srgb, var(--fg) 7%, var(--bg));
   --bg3: color-mix(in srgb, var(--fg) 13%, var(--bg));
   --line: color-mix(in srgb, var(--fg) 12%, transparent);
@@ -19,7 +19,7 @@ window.__dzClassiqueCSS = `
   --warn: #e0894a;
   --warn-strong: #b4561b;
   --scrim: rgba(0, 0, 0, .65);             /* fond des pastilles sur une image */
-  --logo: color-mix(in srgb, #1763e8 78%, var(--fg)); /* bleu du logo, éclairci ou foncé selon le thème */
+  --logo: var(--acc);                      /* le bleu du logo est la couleur d'accent */
   /* Typographie */
   --fs-2xs: 10px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
   --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 26px;
