@@ -60,7 +60,7 @@ les grands labels ; sinon les interprètes viennent de Deezer et le chef est dev
 | Donnée | Durée |
 |---|---|
 | Œuvres d'un compositeur | 30 jours |
-| Enregistrements d'une œuvre sur Deezer | 7 jours |
+| Réponses de Deezer | Jamais enregistrées : en mémoire le temps de la page (site) ou jusqu'à la fermeture du navigateur (extension), comme ses conditions le demandent |
 | Détails MusicBrainz d'un enregistrement | 90 jours (30 si introuvable) |
 
 ## Fichiers

@@ -177,7 +177,7 @@ async function dzByUpc(code) {
 
 async function matchGroup(g, labelNames) {
   const key = `m:${g.id}`;
-  const cached = (await chrome.storage.local.get(key))[key];
+  const cached = await cacheEntry(key);
   if (cached) {
     const ttl = cached.v.status === "none" ? TTL.matchNone : TTL.matchFound;
     if (Date.now() - cached.t < ttl) return cached.v;
