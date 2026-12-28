@@ -8,6 +8,11 @@ on:
   # Chaque lundi : base des œuvres reconstruite depuis Open Opus et republiée.
   schedule:
     - cron: "17 4 * * 1"
+  # Dès que la base des enregistrements est relue.
+  workflow_run:
+    workflows: ["Base des enregistrements"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -35,6 +40,14 @@ jobs:
           node scripts/build-index.mjs _site/data/works-index.json \
             || curl -fsSL --create-dirs -o _site/data/works-index.json https://classique.jeandoutrebente.fr/data/works-index.json \
             || echo "Base des œuvres non publiée : l'application la construira elle-même"
+      # Base des enregistrements (un fichier par label), préparée par recordings.yml.
+      - name: Ajouter la base des enregistrements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/data/recordings
+          gh release download base-enregistrements -D _site/data/recordings \
+            || echo "Base des enregistrements non publiée : pas encore construite"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
