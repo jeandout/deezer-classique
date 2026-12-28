@@ -71,9 +71,12 @@
       "--bg": pick("backgroundColor", opaque),
       "--fg": getComputedStyle(document.body).color,
     };
-    // Fond clair : l'arc du logo prend le bleu d'accent (plus foncé que sur fond sombre).
+    // Page claire : couleurs du mode clair. Page sombre : le fond de Deezer n'est pas
+    // noir, les fonds bleus sont donc un cran plus clairs que ceux du site.
     const [r, g, b] = (vars["--bg"].match(/[\d.]+/g) || [0, 0, 0]).map(Number);
-    vars["--logo"] = 0.2126 * r + 0.7152 * g + 0.0722 * b > 128 ? "var(--acc)" : "#8fb3d6";
+    const clair = 0.2126 * r + 0.7152 * g + 0.0722 * b > 128;
+    for (const k of Object.keys(window.__dzClair)) host.style.removeProperty(k);
+    Object.assign(vars, clair ? window.__dzClair : { "--bg2": "#18263a", "--bg3": "#22354d", "--line": "#2f4560", "--acc-soft": "#24405f" });
     for (const [k, v] of Object.entries(vars)) if (v) host.style.setProperty(k, v);
   }
 

@@ -29,7 +29,8 @@
 
   // --- Styles : la feuille de l'extension, adaptée à une page normale ----------
   const style = document.createElement("style");
-  style.textContent = window.__dzClassiqueCSS.replace(":host {\n  all: initial;", ":root {").replace(/:host\b/g, ":root");
+  style.textContent = window.__dzClassiqueCSS.replace(":host {\n  all: initial;", ":root {").replace(/:host\b/g, ":root")
+    + `@media (prefers-color-scheme: light) { :root { ${Object.entries(window.__dzClair).map(([k, v]) => `${k}: ${v};`).join(" ")} } }`;
   document.head.prepend(style); // avant les réglages de la page (thème clair…)
 
   // --- Ouverture des albums ------------------------------------------------------
@@ -265,7 +266,7 @@
         h("b", {}, "Écoute complète sur ordinateur : "),
         "installez l'extension Classique pour Chrome. Elle ajoute cette recherche dans deezer.com, où ▶ lance directement le titre dans votre lecteur Deezer."),
       h("div", { class: "web-ext-actions" },
-        h("button", { class: "btn primary", type: "button", onclick: () => { open = !open; steps.hidden = !open; } }, "Comment l'installer"),
+        h("button", { class: "btn", type: "button", onclick: () => { open = !open; steps.hidden = !open; } }, "Comment l'installer"),
         h("button", { class: "btn", type: "button", onclick: () => { setPref("extHintClosed", true); updateExtHint(); } }, "Plus tard")),
       steps);
   }
