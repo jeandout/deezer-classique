@@ -893,6 +893,7 @@ const worksHandlers = {
   ooWorks: (msg) => (String(msg.composerId).startsWith("mb:") ? mbWorks(String(msg.composerId).slice(3)) : ooWorks(msg.composerId)),
   mbComposerSearch: (msg) => mbComposerSearch(msg.q),
   mbWorkSearch: (msg) => mbWorkSearch(msg.q),
+  trackIsrc: (msg) => trackIsrc(msg.trackId),
 };
 
 chrome.runtime.onConnect.addListener((port) => {

@@ -1392,20 +1392,26 @@ window.__dzWorks = function createWorks(ctx) {
 
   // Bouton ▶ : écouter sans ouvrir la fiche. ctx.play reçoit le premier titre de
   // l'œuvre quand on les connaît (« what »), sinon l'album : l'extension le lance
-  // dans le lecteur de deezer.com, l'application web l'ouvre dans Deezer.
-  function playButton(id, big, what) {
-    if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: "Écouter dans Deezer", "aria-label": "Écouter dans Deezer",
-      onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id) }); } }, window.__dzIcon("play"), big ? "Écouter" : "");
+  // dans le lecteur de deezer.com, l'application web l'ouvre dans Deezer ou Spotify.
+  const playLabel = `Écouter dans ${ctx.service || "Deezer"}`;
+  function playButton(a, big, what) {
+    const id = a.id;
+    if (ctx.play) return h("button", { type: "button", class: `w-play${big ? " big" : ""}`, title: playLabel, "aria-label": playLabel,
+      onclick: (ev) => { ev.stopPropagation(); ctx.play(what || { type: "album", ids: [String(id)], albumId: String(id), ...describe(a) }); } }, window.__dzIcon("play"), big ? "Écouter" : "");
     return h("a", { class: `w-play${big ? " big" : ""}`, href: ctx.albumUrl(id), target: ctx.albumTarget || null, rel: ctx.albumTarget ? "noopener" : null,
       title: "Écouter sur Deezer", "aria-label": "Écouter sur Deezer",
       onclick: (ev) => { ev.stopPropagation(); openAlbum(id, ev); } }, window.__dzIcon("play"), big ? "Écouter sur Deezer" : "");
   }
 
+  // Titre et interprètes de l'album : servent à le retrouver ailleurs que sur Deezer.
+  const describe = (a) => ({ albumTitle: a.title || "", artists: (a.contributors?.length ? a.contributors : [a.artistName || a.artist]).filter(Boolean) });
+
   // Ce qu'il faut écouter : les pistes d'une œuvre sur un album.
   function trackPlay(tracks, a, title) {
     const ids = (tracks || []).map((t) => t.id).filter(Boolean).map(String);
     if (!ids.length) return null;
-    return { type: "tracks", ids, albumId: String(a.id), title: [title, a.title].filter(Boolean).join(" — ") };
+    return { type: "tracks", ids, albumId: String(a.id), title: [title, a.title].filter(Boolean).join(" — "),
+      trackTitle: tracks[0].title || "", isrc: tracks[0].isrc || "", ...describe(a) };
   }
 
   function cardFor({ e, d }) {
@@ -1427,7 +1433,7 @@ window.__dzWorks = function createWorks(ctx) {
     const rec = d.mb ? [d.mb.live ? "Live" : "", d.mb.place ? d.mb.place.name : "", d.mb.engineers.length ? `ing. ${d.mb.engineers.join(", ")}` : ""].filter(Boolean).join(" · ") : "";
     const el = h("div", { class: "item", role: "button", tabindex: "0", title: `${a.title}\n${a.contributors.join(", ")}\n(cliquez pour la fiche de l'album)`,
       onclick: () => openAlbumDetail(a.id, a), onkeydown: (ev) => { if (ev.key === "Enter") openAlbumDetail(a.id, a); } },
-      h("div", { class: "cover" }, cover, playButton(a.id, false, trackPlay(e.tracks, a, S.work?.title)), e.suspect?.length
+      h("div", { class: "cover" }, cover, playButton(a, false, trackPlay(e.tracks, a, S.work?.title)), e.suspect?.length
         ? h("span", { class: "w-badge warn", title: `Album douteux : ${e.suspect.join(" · ")}` }, "Douteux")
         : d.version[0] !== "Œuvre complète" ? h("span", { class: "w-badge" }, d.version[0] === "Extrait" ? `Extrait (${e.tracks.length}/${modeTracks})` : "Arrangement") : ""),
       h("div", { class: "t" }, a.title),
@@ -1561,7 +1567,7 @@ window.__dzWorks = function createWorks(ctx) {
     const y = (a.date || "").slice(0, 4);
     const works = al.works.slice(0, 6);
     return h("div", { class: "w-album" },
-      h("div", { class: "w-album-cover" }, link(h("div", { class: "cover" }, a.cover ? h("img", { src: a.cover, alt: "", loading: "lazy" }) : h("div", { class: "ph" }, (a.title || "?")[0])), "w-cover-btn"), playButton(a.id)),
+      h("div", { class: "w-album-cover" }, link(h("div", { class: "cover" }, a.cover ? h("img", { src: a.cover, alt: "", loading: "lazy" }) : h("div", { class: "ph" }, (a.title || "?")[0])), "w-cover-btn"), playButton(a)),
       h("div", { class: "w-album-body" },
         link(a.title, "t"),
         h("div", { class: "m" }, [y, a.label, RECORD_TYPES[a.recordType] && a.recordType !== "album" ? RECORD_TYPES[a.recordType] : ""].filter(Boolean).join(" · ")),
@@ -1623,7 +1629,7 @@ window.__dzWorks = function createWorks(ctx) {
           h("h2", {}, a.title || "…"),
           h("div", { class: "muted" }, y, a.label ? [" · Label : ", h("button", { class: "link", title: "Voir tous les albums de ce label", onclick: () => openLabelFromAlbum(a) }, a.label)] : "",
             [V.nbTracks ? `${V.nbTracks} pistes` : "", V.totalDuration ? fmtDur(V.totalDuration) : ""].filter(Boolean).map((x) => ` · ${x}`).join("")),
-          playButton(V.id, true, { type: "album", ids: [String(V.id)], albumId: String(V.id), title: a.title }),
+          playButton({ ...a, id: V.id }, true, { type: "album", ids: [String(V.id)], albumId: String(V.id), title: a.title, ...describe(a) }),
           peopleRow("Soliste", [...roles.soloists].map(([n, inst]) => person(n, inst))),
           peopleRow("Chef", [...roles.conductors].map((n) => person(n))),
           peopleRow("Orchestre / ensemble", [...roles.ensembles].map((n) => person(n))),
@@ -1667,7 +1673,7 @@ window.__dzWorks = function createWorks(ctx) {
       rec === undefined ? h("div", { class: "muted small" }, "Recherche des détails d'enregistrement…") : rec === false ? h("div", { class: "muted small" }, "Pas de détails d'enregistrement dans MusicBrainz.") : "",
       h("ol", { class: "w-tracks" }, (w.tracks || []).map((t, i) => {
         const inner = [h("span", { class: "tt" }, movementTail(t.title)), h("span", { class: "td" }, fmtDur(t.duration || 0))];
-        // Un titre se touche pour l'écouter dans Deezer.
+        // Un titre se touche pour l'écouter.
         if (!ctx.play || !t.id) return h("li", {}, inner);
         const album = { ...S.albumView?.album, id: S.albumView?.id };
         const what = { ...trackPlay(w.tracks.slice(i), album, `${movementTail(t.title)} — ${w.title}`), trackId: String(t.id) };
@@ -1841,7 +1847,7 @@ window.__dzWorks = function createWorks(ctx) {
     const preview = { id: a.id, title: a.title, cover: a.cover, label: a.label, date: a.date };
     return h("div", { class: "item", role: "button", tabindex: "0", title: `${a.title}\n(cliquez pour la fiche de l'album)`,
       onclick: () => openAlbumDetail(a.id, preview), onkeydown: (ev) => { if (ev.key === "Enter") openAlbumDetail(a.id, preview); } },
-      h("div", { class: "cover" }, a.cover ? h("img", { src: a.cover, alt: "", loading: "lazy" }) : h("div", { class: "ph" }, (a.title || "?")[0]), playButton(a.id)),
+      h("div", { class: "cover" }, a.cover ? h("img", { src: a.cover, alt: "", loading: "lazy" }) : h("div", { class: "ph" }, (a.title || "?")[0]), playButton({ ...a, artist: g.artist || a.artist })),
       h("div", { class: "t" }, a.title || g.title),
       h("div", { class: "a" }, g.artist || a.artist),
       h("div", { class: "m" }, [(g.date || "").slice(0, 4), catnos.slice(0, 2).join(", ")].filter(Boolean).join(" · ")));
