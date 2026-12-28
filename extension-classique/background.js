@@ -169,7 +169,7 @@ async function playInDeezer({ albumId, trackId }) {
 // --- Télécommande du site ------------------------------------------------------
 // L'onglet Deezer envoie l'état de son lecteur ; on le transmet aux onglets du
 // site Classique. Les commandes du site vont à l'onglet Deezer qui joue.
-const SITE_URLS = ["https://10h.jeandoutrebente.fr/*", "https://jeandout.github.io/*"];
+const SITE_URLS = ["https://classique.jeandoutrebente.fr/*", "https://jeandout.github.io/*"];
 let player = { state: null, tabId: null };
 async function onPlayerState(msg, sender) {
   player = { state: msg.state, tabId: sender?.tab?.id ?? player.tabId };
