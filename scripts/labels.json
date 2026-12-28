@@ -1,0 +1,97 @@
+{
+  "dg": {
+    "name": "Deutsche Grammophon",
+    "mb": {
+      "5a584032-dcef-41bb-9f8b-19540116fb1c": "Deutsche Grammophon",
+      "5e3f5c44-5a93-4268-9a26-790e80f4aeaa": "Archiv Produktion",
+      "18cc613f-a46f-466e-b7f4-914f7199abc7": "Resonance",
+      "7ca62e14-b089-4fae-a8fc-3665c3ff5463": "Resonance",
+      "592df263-8f88-4d29-b513-3e6a62e2d993": "Favorit",
+      "743532e7-da52-45e1-a16d-534ca1018615": "Favorit",
+      "d7c56d0e-2e96-4dcb-8528-2c92ae19001a": "Privilege",
+      "62ca6862-6b90-4c2e-9de0-b9799a9cc38b": "Panorama",
+      "18ff1575-aee4-4f54-8c93-ecd2db89747e": "Special",
+      "3b7e8081-0d76-4164-b79e-b8f0f239026e": "Accolade",
+      "dcd35c4d-6c80-4d56-ac53-f7180eace36d": "Masters",
+      "7940a808-8d95-4ff3-b32c-52818d731a04": "Verbier Festival Gold"
+    }
+  },
+  "naxos": {
+    "name": "Naxos",
+    "mb": {
+      "615fa478-3901-42b8-80bc-bf58b1ff0e03": "Naxos",
+      "146acff7-cd59-49d4-811f-0f64496a6c3a": "Naxos Historical",
+      "b64c86f3-cb78-448c-a97a-536f0a4e97bb": "Naxos Classical Archives",
+      "a8cf233d-eb90-4840-b87e-c6e5f13736b1": "Naxos Classique",
+      "fb99c06c-d33f-438b-b54c-39edd1f44604": "Naxos Patrimoine",
+      "1bdbbbe3-53ba-421f-a059-0597004a5e77": "Idil Biret Archive",
+      "76abc333-5b76-4cae-9b25-0fefd8ae37a7": "Marco Polo"
+    }
+  },
+  "hyperion": {
+    "name": "Hyperion",
+    "mb": {
+      "08e6c3c8-81ab-405f-9cff-10f6b8db064c": "Hyperion",
+      "0a94e96a-9219-4dd7-a529-18d34e77f50f": "Helios"
+    }
+  },
+  "harmonia-mundi": {
+    "name": "harmonia mundi",
+    "mb": {
+      "49809122-8421-40b9-acff-d7400b45c747": "harmonia mundi",
+      "cada64ef-bbde-4ad3-9eec-5b629d9e4d19": "harmonia mundi",
+      "5a77fd49-22f6-4dd9-bc66-078c741eafaa": "Musique d'abord",
+      "1ce0810e-bbe4-4df6-b1a1-0aa50d6d77a6": "Classical Express",
+      "cbce2231-003d-449a-b29d-66926b9563df": "Harmonia Mundi Plus"
+    }
+  },
+  "chandos": {
+    "name": "Chandos",
+    "mb": {
+      "e8129380-502c-4020-bf31-31d8d21726f0": "Chandos",
+      "3f782dc4-b5c7-4771-b40f-072a0d9708d1": "Chaconne",
+      "8fce6b3a-1ff8-49bd-a5d4-b6ed221506b7": "Chandos Classics",
+      "9fefe218-f76c-4967-91d1-50fa473fd3f5": "Chandos Classics",
+      "3c4592af-5a08-4e5c-845f-259a16a1b262": "Chandos Historical",
+      "472984cd-f42e-43fa-bd36-c51288825c78": "Chandos Collect",
+      "db46c277-2455-479b-a93c-0542d92495a2": "Chandos Brass",
+      "0902fb56-a5b7-4e10-b0a8-ea5b37b4b2f2": "Chandos Opera in English"
+    }
+  },
+  "bis": {
+    "name": "BIS",
+    "mb": {
+      "447147a3-c947-4422-9993-db1254234110": "BIS",
+      "b901663a-b8f7-4f21-9752-d2095d482bf1": "BIS"
+    }
+  },
+  "alpha": {
+    "name": "Alpha Classics",
+    "mb": {
+      "b0a0cd3e-f376-49ee-9f46-110cd2a027f4": "Alpha Classics",
+      "47fb52f2-9846-4ff1-9e11-a26be31377e1": "Alpha Classics",
+      "8aab516c-4e35-4ac3-8785-2af0c165c623": "Alpha Classics"
+    }
+  },
+  "ecm": {
+    "name": "ECM New Series",
+    "mb": {
+      "62004639-b095-4aaa-aab7-ae22ec9fad01": "ECM New Series"
+    }
+  },
+  "decca": {
+    "name": "Decca",
+    "mb": {
+      "89a9993d-1dad-4445-a3d7-1d8df04f7e7b": "Decca Classics",
+      "f18f3b31-8263-4de3-966a-fda317492d3d": "Decca",
+      "3e5321ca-aeb5-4cf3-b2dd-b7af0a01d128": "Decca Gold",
+      "e3721171-7ebb-4b33-aa81-13720263bd2f": "Decca Italy",
+      "66875781-5912-47f4-922a-42533aa455c2": "Decca Australia",
+      "772c8ff1-53c9-4367-b82e-cfe910e3627d": "Decca Heritage Masters",
+      "045b1f19-efd3-4675-88f8-d167e2677db9": "Decca Eclipse",
+      "29cd90e9-6d7b-4012-819a-1161fd5015f3": "Ace of Diamonds",
+      "d1013f66-e931-4083-94a0-4c30b6853167": "Argo",
+      "52a4c998-e5ec-4c18-8d4b-cdf6f483d6c3": "Argo"
+    }
+  }
+}
