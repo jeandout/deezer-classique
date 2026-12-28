@@ -34,10 +34,13 @@
 
   // --- Ouverture des albums ------------------------------------------------------
   // Sur téléphone : directement dans l'appli Deezer (lien deezer://) ;
-  // sur ordinateur : deezer.com dans un nouvel onglet. Réglable sur l'accueil.
+  // sur ordinateur : deezer.com dans un nouvel onglet. Service (Deezer ou
+  // Spotify) et destination (appli ou site) se choisissent dans les réglages.
   const touch = matchMedia("(pointer: coarse)").matches;
-  const state = { prefs: { open: touch ? "app" : "web" } };
+  const state = { prefs: { open: touch ? "app" : "web", service: "deezer" } };
   const useApp = () => state.prefs.open === "app";
+  const useSpotify = () => state.prefs.service === "spotify";
+  const serviceName = () => (useSpotify() ? "Spotify" : "Deezer");
   const albumUrl = (id) => (useApp() ? `deezer://www.deezer.com/album/${id}` : `https://www.deezer.com/album/${id}`);
   const trackUrl = (id) => (useApp() ? `deezer://www.deezer.com/track/${id}` : `https://www.deezer.com/track/${id}`);
 
@@ -80,9 +83,13 @@
     h("span", { class: "set-ic" }, window.__dzIcon(icon)),
     h("div", { class: "set-text" }, h("div", { class: "strong" }, title), sub ? h("div", { class: "muted small" }, sub) : ""),
     ...rest);
-  const openSeg = () => h("div", { class: "set-seg", role: "group", "aria-label": "Ouvrir les albums dans" },
-    [["app", "L'appli Deezer"], ["web", "deezer.com"]].map(([v, label]) => h("button", { type: "button", "aria-pressed": String(useApp() === (v === "app")),
-      onclick: () => { if ((v === "app") === useApp()) return; setPref("open", v); setTimeout(() => location.reload(), 150); } }, label)));
+  // Choix entre deux valeurs d'un réglage ; la page se recharge pour l'appliquer.
+  const prefSeg = (label, key, current, options) => h("div", { class: "set-seg", role: "group", "aria-label": label },
+    options.map(([v, text]) => h("button", { type: "button", "aria-pressed": String(v === current),
+      onclick: () => { if (v === current) return; setPref(key, v); setTimeout(() => location.reload(), 150); } }, text)));
+  const serviceSeg = () => prefSeg("Écouter avec", "service", useSpotify() ? "spotify" : "deezer", [["deezer", "Deezer"], ["spotify", "Spotify"]]);
+  const openSeg = () => prefSeg("Ouvrir dans", "open", useApp() ? "app" : "web",
+    [["app", `L'appli ${serviceName()}`], ["web", useSpotify() ? "open.spotify.com" : "deezer.com"]]);
   const extSteps = h("ol", { class: "web-ext-steps", hidden: true },
     h("li", {}, h("a", { href: "deezer-classique-extension.zip", download: "" }, "Téléchargez l'extension"), " et décompressez le fichier .zip."),
     h("li", {}, "Dans Chrome, ouvrez ", h("code", {}, "chrome://extensions"), " et activez le « Mode développeur »."),
@@ -98,9 +105,13 @@
       h("div", { class: "set-row set-install" }, h("span", { class: "set-ic" }, window.__dzIcon("download")),
         h("div", { class: "set-text" }, h("div", { class: "strong" }, "Application"), h("div", { class: "muted small" }, "Icône sur l'écran d'accueil, plein écran"), installEl)),
       h("div", { class: "set-block" },
-        row("external-link", "Ouvrir les albums dans", "La page se recharge après un changement"), openSeg()),
-      touch ? "" : h("div", { class: "set-block" }, extRow(), extSteps),
-      row("info", "À propos", "Projet personnel, non affilié à Deezer."),
+        row("play", "Écouter avec", useSpotify()
+          ? "▶ ouvre Spotify sur l'enregistrement trouvé. La liste vient du catalogue Deezer : certains disques peuvent manquer sur Spotify."
+          : "Service où ▶ lance la musique"), serviceSeg()),
+      h("div", { class: "set-block" },
+        row("external-link", "Ouvrir dans", "La page se recharge après un changement"), openSeg()),
+      touch || useSpotify() ? "" : h("div", { class: "set-block" }, extRow(), extSteps),
+      row("info", "À propos", "Projet personnel, non affilié à Deezer ni à Spotify."),
       h("p", { class: "muted small set-about" }, "Données : ",
         h("a", { href: "https://openopus.org", target: "_blank", rel: "noopener" }, "Open Opus"), ", ",
         h("a", { href: "https://musicbrainz.org", target: "_blank", rel: "noopener" }, "MusicBrainz"), ", API Deezer."));
@@ -135,11 +146,54 @@
   let playSeq = 0;
   function play(what) {
     if (!what?.ids?.length) return;
+    if (useSpotify()) return playInSpotify(what);
     const albumId = String(what.albumId || what.ids[0]);
     const trackId = what.type === "tracks" ? String(what.trackId || what.ids[0]) : null;
     const url = trackId ? trackUrl(trackId) : albumUrl(albumId);
     if (!useApp() && hasExtension()) return playViaExtension(albumId, trackId, url, what.title);
     if (useApp()) location.href = url; else window.open(url, "_blank", "noopener");
+  }
+  // Spotify : pas d'identifiant commun avec Deezer. Un titre se retrouve par son
+  // code d'enregistrement (ISRC), que la recherche de Spotify accepte ; un album
+  // par son titre et ses interprètes (la recherche par code-barres n'y répond pas).
+  // Le message affiché au retour propose l'autre recherche si rien n'a été trouvé.
+  const spotifyUrl = (q, kind) => (useApp() ? `spotify:search:${encodeURIComponent(q)}`
+    : `https://open.spotify.com/search/${encodeURIComponent(q)}${kind ? `/${kind}` : ""}`);
+  // « Œuvre : Compositeur: Œuvre: I. Allegro » → la partie après le premier « : » isolé.
+  const spotifyText = (title, artists) => [title.split(" : ").pop(), ...(artists || []).slice(0, 2)].filter(Boolean).join(" ")
+    .replace(/[()[\]"«»]/g, " ").replace(/\s+/g, " ").trim();
+  async function playInSpotify(what) {
+    const track = what.type === "tracks";
+    const byAlbum = spotifyUrl(spotifyText(what.albumTitle || what.title || "", what.artists), "albums");
+    if (!track) { openUrl(byAlbum); return spotifyHint("Album introuvable sur Spotify ? ", "Chercher l'interprète", spotifyUrl((what.artists || [])[0] || what.albumTitle || "")); }
+    const byTitle = spotifyUrl(spotifyText(what.trackTitle || what.title || "", what.artists), "tracks");
+    let isrc = what.isrc;
+    // Onglet ouvert dès le clic : après une attente, le navigateur le bloquerait.
+    const tab = !isrc && !useApp() ? window.open("", "_blank") : null;
+    if (tab) tab.opener = null;
+    if (!isrc) isrc = await Promise.race([
+      call("trackIsrc", { trackId: String(what.trackId || what.ids[0]) }).catch(() => ""),
+      new Promise((r) => setTimeout(() => r(""), 4000))]);
+    openUrl(isrc ? spotifyUrl(`isrc:${isrc}`) : byTitle, tab);
+    if (isrc) spotifyHint("Rien trouvé sur Spotify ? ", "Chercher par titre", byTitle, "Chercher l'album", byAlbum);
+    else spotifyHint("Rien trouvé sur Spotify ? ", "Chercher l'album", byAlbum);
+  }
+  function openUrl(url, tab) {
+    if (tab) tab.location.replace(url);
+    else if (useApp()) location.href = url;
+    else window.open(url, "_blank", "noopener");
+  }
+  // Reste affiché tant qu'on est dans Spotify, puis 15 s après le retour.
+  function spotifyHint(text, ...links) {
+    const parts = [text];
+    for (let i = 0; i < links.length; i += 2) parts.push(i ? " · " : "",
+      h("a", { href: links[i + 1], target: useApp() ? null : "_blank", rel: "noopener" }, links[i]));
+    toast(parts);
+    const arm = () => { if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", arm);
+      if (toastEl.contains(parts[2])) toast(parts, 15000); };
+    document.addEventListener("visibilitychange", arm);
+    setTimeout(arm, 2000); // Spotify ouvert à côté : la page n'a pas été masquée
   }
   function playViaExtension(albumId, trackId, url, title) {
     const id = ++playSeq;
@@ -196,7 +250,7 @@
         h("div", { class: "web-ext-actions" },
           h("button", { class: "btn", type: "button", onclick: () => { setPref("extUpdateClosed", window.__dzExt.expected); updateExtHint(); } }, "Plus tard")));
     }
-    const show = !touch && !hasExtension() && !state.prefs.extHintClosed;
+    const show = !touch && !useSpotify() && !hasExtension() && !state.prefs.extHintClosed;
     extHint.hidden = !show;
     if (!show) return extHint.replaceChildren();
     let open = false;
@@ -275,7 +329,7 @@
   setInterval(() => { if (rc.state?.playing) paintProgress(); }, 500);
   addEventListener("message", (e) => {
     const m = e.data;
-    if (e.source === window && m?.source === "dz-classique-ext" && m.kind === "player") showRemote(m.state);
+    if (e.source === window && m?.source === "dz-classique-ext" && m.kind === "player" && !useSpotify()) showRemote(m.state);
   });
   if (!touch && hasExtension()) toExt({ cmd: "player-get" });
 
@@ -285,7 +339,7 @@
     h("header", { class: "head" },
       h("div", { class: "head-title" },
         h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
-          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small head-sub" }, " · recherche pour Deezer"))),
+          h("span", { class: "brand" }, "🎼 Classique"), h("span", { class: "muted small head-sub" }, " · recherche pour Deezer et Spotify"))),
       settingsBtn),
     extHint,
     worksEl);
@@ -307,7 +361,7 @@
     updateExtHint();
     works = window.__dzWorks({
       h, call, norm, lang: () => "fr",
-      albumUrl, albumTarget: useApp() ? null : "_blank",
+      albumUrl, albumTarget: useApp() ? null : "_blank", service: serviceName(),
       openAlbum: () => {}, // le lien suffit (appli ou nouvel onglet)
       play, player: remote,
       schedule: (now) => (now ? render() : scheduleRender()),

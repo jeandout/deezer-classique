@@ -1,7 +1,7 @@
 {
-  "name": "Classique — recherche pour Deezer",
+  "name": "Classique — recherche pour Deezer et Spotify",
   "short_name": "Classique",
-  "description": "Moteur de recherche de musique classique, écoute dans Deezer. Projet personnel, non affilié à Deezer.",
+  "description": "Moteur de recherche de musique classique, écoute dans Deezer ou Spotify. Projet personnel, non affilié à Deezer ni à Spotify.",
   "lang": "fr",
   "id": "./",
   "start_url": "./",
