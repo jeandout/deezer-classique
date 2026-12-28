@@ -4,7 +4,7 @@ window.__dzClassiqueCSS = `
   all: initial;
   /* Valeurs par défaut (thème sombre de Deezer), remplacées par celles de la page */
   --font: "Deezer Product", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --bg: #121216; --fg: #ffffff; --acc: #a238ff;
+  --bg: #121216; --fg: #ffffff; --acc: #54799f;
   --bg2: color-mix(in srgb, var(--fg) 7%, var(--bg));
   --bg3: color-mix(in srgb, var(--fg) 13%, var(--bg));
   --line: color-mix(in srgb, var(--fg) 12%, transparent);
@@ -19,7 +19,9 @@ window.__dzClassiqueCSS = `
   --warn: #e0894a;
   --warn-strong: #b4561b;
   --scrim: rgba(0, 0, 0, .65);             /* fond des pastilles sur une image */
-  --logo: color-mix(in srgb, #1763e8 78%, var(--fg)); /* bleu du logo, éclairci ou foncé selon le thème */
+  --cta: #f2a541; --on-cta: #16304d;       /* bouton principal : ambre, texte bleu nuit */
+  --logo: #8fb3d6;                         /* arc du point d'orgue ; var(--acc) sur fond clair */
+  --logo-dot: #f2a541;                     /* point du logo et bout du manche de la loupe */
   /* Typographie */
   --fs-2xs: 10px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
   --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 26px;
@@ -59,7 +61,8 @@ window.__dzClassiqueCSS = `
 .brand-home { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-home:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: var(--r-sm); }
 .logo-word { display: block; height: 41px; width: auto; }
-.logo-word .logo-mark { fill: var(--logo); }
+.logo-word .logo-arc { fill: var(--logo); }
+.logo-dot { fill: var(--logo-dot); }
 .tab .logo-mark { display: block; width: 18px; height: 18px; }
 .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; background: none; border: 0; color: var(--fg);
   font-size: var(--fs-xl); cursor: pointer; border-radius: var(--r-round); }
@@ -73,7 +76,7 @@ a { color: var(--link); text-decoration: none; } a:hover { text-decoration: unde
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-xs); border: 0; border-radius: var(--r-pill); padding: 0 var(--sp-xl); height: var(--ctl); cursor: pointer; font-size: var(--fs-md); font-weight: var(--fw-bold);
   background: var(--bg3); color: var(--fg); }
 .btn:hover { filter: brightness(1.1); }
-.btn.primary { background: var(--acc); color: var(--on-acc); align-self: flex-start; }
+.btn.primary { background: var(--cta); color: var(--on-cta); align-self: flex-start; }
 .btn.more { align-self: center; margin-top: var(--sp-2xs); }
 .link { background: none; border: 0; color: var(--link); cursor: pointer; font: inherit; padding: 0; }
 .link:hover { text-decoration: underline; }
@@ -290,7 +293,7 @@ input.w-search { width: 100%; height: var(--ctl-lg); font-size: var(--fs-lg); pa
 .w-tab.on { color: var(--acc); }
 /* Grand écran : en-tête du site, menu et recherche sur une seule ligne en haut */
 @media (min-width: 900px) {
-  .w-shell { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(220px, 360px);
+  .w-shell { display: grid; grid-template-columns: minmax(228px, 1fr) auto minmax(180px, 360px);
     grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "head nav search" "banner banner banner" "view view view" "player player player"; }
   .w-shell > .head { grid-area: head; min-width: 0; }
   .w-shell > .web-ext { grid-area: banner; }
