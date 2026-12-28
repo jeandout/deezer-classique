@@ -7,7 +7,9 @@
 //   Le dossier peut déjà contenir la version précédente : un label qui échoue,
 //   ou que le temps imparti ne permet pas de relire, garde son ancien fichier.
 //   MAX_MINUTES : temps imparti (300 par défaut).
-//   MB_PAGES    : dossier de pages déjà lues, réutilisées (essais, reprise).
+//   MB_PAGES    : dossier des pages lues. Un label trop long pour une exécution
+//                 reprend à la suivante ; ses pages sont effacées une fois son fichier écrit.
+//   MIN_AGE_DAYS : sans label demandé, ne relit que les fichiers plus vieux que cela.
 //
 // Règles de MusicBrainz (https://musicbrainz.org/doc/MusicBrainz_API) : au plus
 // un appel par seconde pour toute l'application, et un contact dans le
@@ -24,7 +26,8 @@
 //          durée en s, live 0/1 (0 = non signalé), lieu, titre d'album,
 //          année de parution ou 0, code-barres, ISRC de la première piste,
 //          index du sous-label, nombre d'éditions]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -39,6 +42,10 @@ if (!indexFile || !outDir) {
 const VERSION = 1;
 const DEADLINE = Date.now() + Number(process.env.MAX_MINUTES || 300) * 60000;
 const PAGES = process.env.MB_PAGES || "";
+const PAGES_MAX_AGE = 10 * 86400000;
+const MIN_AGE = Number(process.env.MIN_AGE_DAYS || 0) * 86400000;
+// Node n'attend que 250 ms par adresse avant d'abandonner la connexion : trop court ici.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- Lecture de MusicBrainz ------------------------------------------------------
@@ -46,10 +53,12 @@ const MB = "https://musicbrainz.org/ws/2";
 const USER_AGENT = "DeezerClassique-base/1.0 (https://github.com/jeandout/deezer-classique)";
 const MIN_INTERVAL = 1200;
 let lastCall = 0;
+// Connexion impossible : MusicBrainz est injoignable, la page demandée n'y est pour rien.
+const UNREACHABLE = /ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT/;
 
 async function mb(path) {
   let why = "", broken = 0;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 15; i++) {
     await sleep(Math.max(0, lastCall + MIN_INTERVAL - Date.now()));
     lastCall = Date.now();
     try {
@@ -63,7 +72,7 @@ async function mb(path) {
       if (res.status !== 503) broken++; // 503 : serveur occupé, la page n'y est pour rien
     } catch (e) {
       why = [e.message || e, e.cause?.code || e.cause?.message].filter(Boolean).join(", ");
-      broken++;
+      if (!UNREACHABLE.test(why)) broken++;
     }
     if (broken >= 3 || Date.now() > DEADLINE) break;
     await sleep(Math.min(60000, 2000 * 2 ** i));
@@ -84,11 +93,10 @@ const MAX_SKIPPED = 5;
 async function* releasesOf(mbid) {
   let offset = 0, total = 1, limit = 100, skipped = 0;
   while (offset < total) {
-    if (Date.now() > DEADLINE) throw new Error("temps imparti écoulé");
+    if (Date.now() > DEADLINE) throw Object.assign(new Error("temps imparti écoulé, suite à la prochaine exécution"), { paused: true });
     const page = PAGES && join(PAGES, `${mbid}-${String(offset).padStart(6, "0")}.json.gz`);
-    let d;
-    if (page && existsSync(page)) d = JSON.parse(gunzipSync(readFileSync(page)));
-    else {
+    let d = page && existsSync(page) ? JSON.parse(gunzipSync(readFileSync(page))) : null;
+    if (!d || Date.now() - (d.t || 0) > PAGES_MAX_AGE) {
       let r;
       try {
         r = await mb(`/release?label=${mbid}&limit=${limit}&offset=${offset}&inc=${INC}`);
@@ -101,7 +109,7 @@ async function* releasesOf(mbid) {
         continue;
       }
       limit = Math.min(100, limit * 2);
-      d = { total: r["release-count"] || 0, releases: r.releases || [] };
+      d = { t: Date.now(), total: r["release-count"] || 0, releases: r.releases || [] };
       if (page) writeFileSync(page, gzipSync(JSON.stringify(d)));
     }
     total = d.total;
@@ -341,10 +349,10 @@ const readLabel = (id) => {
 // Un enregistrement par ligne : fichier lisible, sans peser une fois compressé.
 const stringify = ({ recs, ...head }) => `${JSON.stringify(head).slice(0, -1)},"recs":[\n${recs.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`;
 
-const wanted = Object.keys(config).filter((id) => !only.length || only.includes(id));
+const wanted = Object.keys(config).filter((id) => (only.length ? only.includes(id) : Date.now() - (readLabel(id)?.t || 0) >= MIN_AGE));
 // Les plus anciens d'abord : si le temps manque, ils passeront à leur tour la fois suivante.
 wanted.sort((a, b) => (readLabel(a)?.t || 0) - (readLabel(b)?.t || 0));
-let updated = 0;
+let updated = 0, paused = 0;
 for (const id of wanted) {
   try {
     const before = readLabel(id);
@@ -354,7 +362,11 @@ for (const id of wanted) {
     }
     writeFileSync(join(outDir, `${id}.json`), stringify(d));
     updated++;
+    if (PAGES) for (const f of readdirSync(PAGES)) {
+      if (Object.keys(config[id].mb).some((m) => f.startsWith(m))) rmSync(join(PAGES, f));
+    }
   } catch (e) {
+    if (e.paused) paused++;
     // « ::warning:: » : signalé sur la page de l'exécution GitHub, même si les autres réussissent.
     console.log(`::warning::${config[id].name} : ${readLabel(id) ? "ancien fichier conservé" : "aucun fichier"}, ${e.message}`);
   }
@@ -379,4 +391,4 @@ writeFileSync(join(outDir, "index.json"), JSON.stringify({
 }));
 console.log(`${updated} label(s) mis à jour, ${labels.length} au total, ${performers.size} interprètes`);
 // Échec visible seulement si rien n'a pu être relu.
-if (wanted.length && !updated) process.exit(1);
+if (wanted.length && !updated && !paused) process.exit(1);
