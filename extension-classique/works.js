@@ -893,29 +893,21 @@ window.__dzWorks = function createWorks(ctx) {
   }
 
   // Onglet « Œuvres » (page d'accueil) : filtres cumulables vers le catalogue,
-  // rangés par famille dans des onglets (une famille visible à la fois). Chaque
-  // onglet compte ses choix cochés ; ils se croisent d'un onglet à l'autre.
-  const PICK_TABS = [
-    ["type", "Type d'œuvre", () => TYPE_SHORTCUTS.map(([label]) => label)],
-    ["instrument", "Instrument", () => INSTRUMENT_SHORTCUTS],
-    ["formation", "Formation", () => FORMATIONS],
-    ["genre", "Genre", () => Object.values(GENRES)],
-    ["essential", "Sélection", () => ["★ Les incontournables"]],
-  ];
+  // une ligne de puces par famille, toutes visibles (les onglets ajoutaient un clic).
   function buildWorks(r) {
     r.pickBar = h("div", { class: "w-pickbar", hidden: true });
-    r.famTabs = PICK_TABS.map(([id, label]) => h("button", { class: "w-ftab", role: "tab", type: "button", "data-fam": id,
-      onclick: () => { S.homeTab = id; patchWorks(r); } }, label, h("span", { class: "w-ftab-n" })));
-    r.famPanels = PICK_TABS.map(([id, , values]) => h("div", { class: "chips w-fpanel", role: "tabpanel", "data-fam": id },
-      values().map((v) => pickChip(r, id, v))));
+    const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
       h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
         h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue", window.__dzIcon("arrow-right"))),
       r.shortcuts = h("div", { class: "w-shortcuts", "aria-label": "Raccourcis" }),
-      h("div", { class: "muted small" }, "Les choix se croisent d'un onglet à l'autre : Orgue + Concertos = concertos pour orgue."),
-      h("div", { class: "w-picker" },
-        h("div", { class: "w-ftabs", role: "tablist", "aria-label": "Familles de filtres" }, r.famTabs),
-        r.famPanels),
+      h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
+      h("div", { class: "w-chiprows" },
+        row("Type d'œuvre", TYPE_SHORTCUTS.map(([label]) => pickChip(r, "type", label))),
+        row("Instrument", INSTRUMENT_SHORTCUTS.map((i) => pickChip(r, "instrument", i))),
+        row("Formation", FORMATIONS.map((f) => pickChip(r, "formation", f))),
+        row("Genre", Object.values(GENRES).map((g) => pickChip(r, "genre", g))),
+        row("Sélection", [pickChip(r, "essential", "★ Les incontournables")])),
       r.pickBar,
       // Extension : réglage en bas de l'accueil (le site a sa roue dentée).
       ctx.homeFooter === null ? "" : ctx.homeFooter ? ctx.homeFooter() : h("label", { class: "pref small muted" },
@@ -923,15 +915,6 @@ window.__dzWorks = function createWorks(ctx) {
         " Ouvrir les albums sans recharger la page (décochez si un clic sur un album ne fait rien)")));
   }
   function patchWorks(r) {
-    const cur = S.homeTab || "type";
-    r.famTabs.forEach((t) => {
-      const id = t.dataset.fam, on = id === cur;
-      t.classList.toggle("on", on);
-      t.setAttribute("aria-selected", on);
-      const n = r.pickChips.filter((c) => c.row === id && pickHas(S.pick, c.row, c.v)).length;
-      t.lastChild.textContent = n ? String(n) : "";
-    });
-    r.famPanels.forEach((p) => { p.hidden = p.dataset.fam !== cur; });
     patchShortcuts(r);
     patchPick(r);
   }
