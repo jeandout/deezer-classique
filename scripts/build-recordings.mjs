@@ -48,7 +48,7 @@ const MIN_INTERVAL = 1200;
 let lastCall = 0;
 
 async function mb(path) {
-  let why = "";
+  let why = "", broken = 0;
   for (let i = 0; i < 10; i++) {
     await sleep(Math.max(0, lastCall + MIN_INTERVAL - Date.now()));
     lastCall = Date.now();
@@ -60,27 +60,47 @@ async function mb(path) {
       if (res.ok) return await res.json();
       why = `HTTP ${res.status}`;
       if (res.status === 400 || res.status === 404) break;
-    } catch (e) { why = String(e.message || e); }
-    if (Date.now() > DEADLINE) break;
+      if (res.status !== 503) broken++; // 503 : serveur occupé, la page n'y est pour rien
+    } catch (e) {
+      why = [e.message || e, e.cause?.code || e.cause?.message].filter(Boolean).join(", ");
+      broken++;
+    }
+    if (broken >= 3 || Date.now() > DEADLINE) break;
     await sleep(Math.min(60000, 2000 * 2 ** i));
   }
-  throw new Error(`MusicBrainz : ${why} (${path.slice(0, 80)})`);
+  const err = new Error(`MusicBrainz : ${why} (${path.slice(0, 80)})`);
+  err.tooBig = broken >= 3;
+  throw err;
 }
 
 const INC = ["recordings", "isrcs", "artist-credits", "labels", "artist-rels", "place-rels",
   "work-rels", "recording-level-rels", "work-level-rels"].join("+");
 
 // Toutes les éditions d'un label MusicBrainz. Une page compte au plus 500 pistes :
-// on avance du nombre d'éditions vraiment reçues.
+// on avance du nombre d'éditions vraiment reçues. Certaines pages échouent toujours
+// à 100 éditions et passent avec moins : on réduit, puis on revient peu à peu à 100.
+// Une édition illisible même seule est sautée, dans la limite de MAX_SKIPPED.
+const MAX_SKIPPED = 5;
 async function* releasesOf(mbid) {
-  let offset = 0, total = 1;
+  let offset = 0, total = 1, limit = 100, skipped = 0;
   while (offset < total) {
     if (Date.now() > DEADLINE) throw new Error("temps imparti écoulé");
     const page = PAGES && join(PAGES, `${mbid}-${String(offset).padStart(6, "0")}.json.gz`);
     let d;
     if (page && existsSync(page)) d = JSON.parse(gunzipSync(readFileSync(page)));
     else {
-      const r = await mb(`/release?label=${mbid}&limit=100&offset=${offset}&inc=${INC}`);
+      let r;
+      try {
+        r = await mb(`/release?label=${mbid}&limit=${limit}&offset=${offset}&inc=${INC}`);
+      } catch (e) {
+        if (!e.tooBig || Date.now() > DEADLINE) throw e;
+        if (limit > 1) limit = Math.floor(limit / 4) || 1;
+        else if (offset > 0 && skipped < MAX_SKIPPED) { skipped++; offset++; }
+        else throw e;
+        console.log(`${e.message} : reprise à ${offset}, par ${limit}`);
+        continue;
+      }
+      limit = Math.min(100, limit * 2);
       d = { total: r["release-count"] || 0, releases: r.releases || [] };
       if (page) writeFileSync(page, gzipSync(JSON.stringify(d)));
     }
@@ -335,7 +355,8 @@ for (const id of wanted) {
     writeFileSync(join(outDir, `${id}.json`), stringify(d));
     updated++;
   } catch (e) {
-    console.error(`${config[id].name} : ancien fichier conservé, ${e.message}`);
+    // « ::warning:: » : signalé sur la page de l'exécution GitHub, même si les autres réussissent.
+    console.log(`::warning::${config[id].name} : ${readLabel(id) ? "ancien fichier conservé" : "aucun fichier"}, ${e.message}`);
   }
 }
 
