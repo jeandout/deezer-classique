@@ -71,6 +71,9 @@
       "--bg": pick("backgroundColor", opaque),
       "--fg": getComputedStyle(document.body).color,
     };
+    // Fond clair : l'arc du logo prend le bleu d'accent (plus foncé que sur fond sombre).
+    const [r, g, b] = (vars["--bg"].match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+    vars["--logo"] = 0.2126 * r + 0.7152 * g + 0.0722 * b > 128 ? "var(--acc)" : "#8fb3d6";
     for (const [k, v] of Object.entries(vars)) if (v) host.style.setProperty(k, v);
   }
 

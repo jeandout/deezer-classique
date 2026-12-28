@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Fond blanc en mode clair, bleu nuit en mode sombre (mêmes couleurs que les icônes PNG). -->
+  <style>
+    .fond { fill: #ffffff; } .arc { fill: #54799f; } .point { fill: #f2a541; }
+    @media (prefers-color-scheme: dark) { .fond { fill: #16304d; } .arc { fill: #8fb3d6; } }
+  </style>
+  <rect class="fond" width="32" height="32" rx="7"/>
+  <g transform="translate(3.2 3.2) scale(.2844)"><path class="arc" d="M44.7 36.5C75.8 36.5 82.1 59.6 83.6 65.2C83.7 65.6 83.7 66 83.9 66.2C84.9 68.2 85.5 69.3 87 69.3C88.3 69.3 89 68.7 89 67.2C89 66.8 89 66.3 88.8 65.8C79.8 21 49.2 20.7 45 20.7C40.3 20.7 10.1 21 1.1 65.8C1 66.3 1 66.9 1 67.4C1 68.8 1.7 69.3 2.9 69.3C4.2 69.3 5 68.2 5.8 66.2C6 66 6.1 65.5 6.3 64.9C8 58.9 14.6 36.5 44.7 36.5Z"/><path class="point" d="M52.9 61.2C52.9 57 49.2 53.3 44.9 53.3C40.6 53.3 37 57 37 61.2C37 65.6 40.6 69.3 44.9 69.3C49.2 69.3 52.9 65.6 52.9 61.2Z"/></g>
+</svg>
