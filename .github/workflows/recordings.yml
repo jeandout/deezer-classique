@@ -4,7 +4,8 @@
 name: Base des enregistrements
 
 on:
-  # Dimanche soir, avant la reconstruction du site du lundi.
+  # Dimanche soir, avant la reconstruction du site du lundi. Après un changement de
+  # script ou de label, relancer à la main les seuls labels concernés.
   schedule:
     - cron: "23 18 * * 0"
   workflow_dispatch:
@@ -12,12 +13,6 @@ on:
       labels:
         description: "Labels à relire (identifiants de scripts/labels.json, séparés par des espaces ; vide = tous)"
         default: ""
-  push:
-    branches: [main]
-    paths:
-      - scripts/build-recordings.mjs
-      - scripts/labels.json
-      - .github/workflows/recordings.yml
 
 permissions:
   contents: write
