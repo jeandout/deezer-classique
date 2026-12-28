@@ -1,13 +1,13 @@
-# Base des enregistrements : relit MusicBrainz chaque semaine et range un fichier
+# Base des enregistrements : relit chaque label environ une fois par semaine et range un fichier
 # par label dans la publication « base-enregistrements ». pages.yml les met en ligne.
 # Lecture lente voulue : MusicBrainz n'accepte qu'un appel par seconde.
 name: Base des enregistrements
 
 on:
-  # Dimanche soir, avant la reconstruction du site du lundi. Après un changement de
-  # script ou de label, relancer à la main les seuls labels concernés.
+  # Chaque soir, les labels lus il y a plus de six jours, les plus anciens d'abord.
+  # Après un changement de script ou de label, relancer à la main les labels concernés.
   schedule:
-    - cron: "23 18 * * 0"
+    - cron: "23 18 * * *"
   workflow_dispatch:
     inputs:
       labels:
@@ -46,10 +46,23 @@ jobs:
         run: |
           curl -fsSL -o works-index.json https://classique.jeandoutrebente.fr/data/works-index.json \
             || node scripts/build-index.mjs works-index.json
+      # Un gros label (Decca) demande plusieurs exécutions : ses pages déjà lues suivent.
+      - uses: actions/cache/restore@v4
+        with:
+          path: mb-pages
+          key: mb-pages-${{ github.run_id }}
+          restore-keys: mb-pages-
       - name: Lire MusicBrainz
         env:
           MAX_MINUTES: "320"
+          MIN_AGE_DAYS: "6"
+          MB_PAGES: mb-pages
           LABELS: ${{ inputs.labels }}
         run: node --max-old-space-size=6144 scripts/build-recordings.mjs works-index.json recordings $LABELS
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: mb-pages
+          key: mb-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Ranger les fichiers
         run: gh release upload "$RELEASE" recordings/*.json --clobber

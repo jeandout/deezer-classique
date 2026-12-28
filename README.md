@@ -26,4 +26,4 @@ Pour une mise à jour : remplacez les fichiers, cliquez sur ⟳ dans `chrome://e
 
 ## Base des enregistrements
 
-`scripts/build-recordings.mjs` construit un fichier par label (`data/recordings/`) à partir des données principales de MusicBrainz (CC0), rattachées aux œuvres d'Open Opus. GitHub la relit chaque dimanche (`.github/workflows/recordings.yml`), un appel par seconde au plus comme le demande MusicBrainz, et la publie avec le site. Les labels et leurs sous-labels sont dans `scripts/labels.json`. Aucune donnée de Deezer n'y entre : ses conditions l'interdisent.
+`scripts/build-recordings.mjs` construit un fichier par label (`data/recordings/`) à partir des données principales de MusicBrainz (CC0), rattachées aux œuvres d'Open Opus. GitHub relit chaque label environ une fois par semaine, un peu chaque soir (`.github/workflows/recordings.yml`), un appel par seconde au plus comme le demande MusicBrainz, et publie les fichiers avec le site. Les labels et leurs sous-labels sont dans `scripts/labels.json`. Aucune donnée de Deezer n'y entre : ses conditions l'interdisent.
