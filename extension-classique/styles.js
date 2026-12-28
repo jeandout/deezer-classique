@@ -321,6 +321,9 @@ input.w-search { width: 100%; height: var(--ctl-lg); font-size: var(--fs-lg); pa
 @media (max-width: 760px) {
   .w-scroll, .w-workhead, .w-searchbar { padding-left: var(--sp-lg); padding-right: var(--sp-lg); }
   .w-scroll h2, .w-workhead h2 { font-size: var(--fs-2xl); }
+  /* L'onglet du bas indique déjà la page : pas de titre en haut. */
+  .w-tabtitle { display: none; }
+  .w-composers { grid-template-columns: 1fr; gap: 0; }
   /* Toute la vue défile : l'en-tête de l'œuvre disparaît en faisant glisser. */
   .w-root { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .w-cols { grid-template-columns: 1fr; position: relative; flex: none; }
