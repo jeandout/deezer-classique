@@ -825,7 +825,7 @@ async function loadAlbumDetail(albumId, send, isCancelled) {
 // la construit comme avant depuis Open Opus (~220 requêtes, une par compositeur).
 const INDEX_URL = location.protocol.startsWith("http")
   ? new URL("data/works-index.json", location.href).href
-  : "https://10h.jeandoutrebente.fr/data/works-index.json";
+  : "https://classique.jeandoutrebente.fr/data/works-index.json";
 const INDEX_CHECK = DAY;
 
 async function fetchPrebuiltIndex() {
