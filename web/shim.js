@@ -40,6 +40,7 @@
         return out;
       },
       set: (obj) => run("readwrite", (st) => { for (const [k, v] of Object.entries(obj)) st.put(v, k); }),
+      getKeys: async () => (await run("readonly", (st) => st.getAllKeys())).result,
       remove: (keys) => run("readwrite", (st) => { for (const k of [].concat(keys)) st.delete(k); }),
     },
   };

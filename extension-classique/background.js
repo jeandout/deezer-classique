@@ -109,14 +109,41 @@ async function getJson(queue, url, urgent = false, tries = 6) {
 const mb = (path, urgent) => getJson(mbQueue, `${MB}${path}${path.includes("?") ? "&" : "?"}fmt=json`, urgent);
 const dz = (path, urgent) => getJson(dzQueue, `${DZ}${path}`, urgent);
 
-// --- Cache (chrome.storage.local) ------------------------------------------
+// --- Cache ------------------------------------------------------------------
+// Open Opus et MusicBrainz : gardés d'une visite à l'autre (chrome.storage.local).
+// Deezer : ses conditions interdisent toute copie locale. Ses réponses, et ce
+// qu'on en tire, restent en mémoire vive : le temps de la page sur le site,
+// jusqu'à la fermeture du navigateur dans l'extension (chrome.storage.session).
+// Toute nouvelle clé tirée de Deezer doit être ajoutée ici.
+const DEEZER_KEY = /^(?:dzA\d*|ws\d*|art|artcat|m|upc|dzas|isrcOf):/;
+const memory = new Map();
+const volatile = chrome.storage.session || {
+  get: async (key) => (memory.has(key) ? { [key]: structuredClone(memory.get(key)) } : {}),
+  set: async (obj) => { for (const [k, v] of Object.entries(obj)) memory.set(k, structuredClone(v)); },
+};
+// Entrée brute { v, t }, sans contrôle d'âge.
+const cacheEntry = async (key) => (await (DEEZER_KEY.test(key) ? volatile : chrome.storage.local).get(key))[key];
 async function cacheGet(key, ttl) {
-  const o = (await chrome.storage.local.get(key))[key];
+  const o = await cacheEntry(key);
   if (!o) return undefined;
   if (ttl && Date.now() - o.t > ttl) return undefined;
   return o.v;
 }
-const cacheSet = (key, v) => chrome.storage.local.set({ [key]: { v, t: Date.now() } });
+async function cacheSet(key, v) {
+  const entry = { [key]: { v, t: Date.now() } };
+  if (!DEEZER_KEY.test(key)) return chrome.storage.local.set(entry);
+  // Mémoire pleine (10 Mo dans l'extension) : on la vide et on repart.
+  try { await volatile.set(entry); } catch { await volatile.clear?.().catch(() => {}); }
+}
+// Une fois par appareil : effacer les réponses de Deezer gardées par les versions précédentes.
+(async () => {
+  const local = chrome.storage.local;
+  if ((await local.get("deezerPurge")).deezerPurge) return;
+  const keys = local.getKeys ? await local.getKeys() : Object.keys(await local.get(null));
+  const old = keys.filter((k) => DEEZER_KEY.test(k));
+  if (old.length) await local.remove(old);
+  await local.set({ deezerPurge: 1 });
+})().catch((e) => console.warn("Anciennes réponses de Deezer non effacées", e));
 async function cached(key, ttl, fn) {
   const c = await cacheGet(key, ttl);
   if (c !== undefined) return c;
