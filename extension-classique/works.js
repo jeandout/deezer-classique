@@ -94,6 +94,7 @@ window.__dzWorks = function createWorks(ctx) {
     artist: ["recent", "old", "popular", "title"],
     label: ["date-desc", "date-asc", "catno", "title"],
     browse: ["grouped", "relevance", "epoch", "title"],
+    composers: ["popular", "name", "birth-asc", "birth-desc"],
   };
   const savedSort = (kind, dflt) => {
     try { const v = localStorage.getItem(`dzc-sort:${kind}`); return SORTS[kind].includes(v) ? v : dflt; } catch { return dflt; }
@@ -910,10 +911,9 @@ window.__dzWorks = function createWorks(ctx) {
     r.pickBar = h("div", { class: "w-pickbar", hidden: true });
     const row = (label, chips) => h("div", { class: "w-chiprow" }, h("span", { class: "muted small lbl" }, label), chips);
     r.root.append(h("div", { class: "w-scroll" },
-      h("div", { class: "w-section-head" }, h("h2", {}, "Parcourir les œuvres"),
+      h("div", { class: "w-section-head" }, h("h2", { class: "w-tabtitle" }, "Parcourir les œuvres"),
         h("button", { class: "link small", onclick: () => openBrowse("Toutes les œuvres", {}) }, "tout le catalogue", window.__dzIcon("arrow-right"))),
       r.shortcuts = h("div", { class: "w-shortcuts", "aria-label": "Raccourcis" }),
-      h("div", { class: "muted small" }, "Cochez un type d'œuvre, un instrument, une formation, un genre… puis « Voir les œuvres » : les choix se croisent (Orgue + Concertos = concertos pour orgue)."),
       h("div", { class: "w-chiprows" },
         row("Type d'œuvre", TYPE_SHORTCUTS.map(([label]) => pickChip(r, "type", label))),
         row("Instrument", INSTRUMENT_SHORTCUTS.map((i) => pickChip(r, "instrument", i))),
@@ -960,28 +960,39 @@ window.__dzWorks = function createWorks(ctx) {
     if (!S.popular) call("ooPopularComposers").then((p) => { S.popular = p; schedule(); }).catch(() => {});
     if (!S.allComposers) call("ooAllComposers").then((p) => { S.allComposers = p; schedule(); }).catch(() => { S.allComposers = []; schedule(); });
   }
+  // Une seule liste, au tri modifiable (popularité selon Open Opus, nom, naissance).
+  const COMPOSER_SORTS = [["popular", "Popularité"], ["name", "Nom (A → Z)"], ["birth-asc", "Naissance (plus anciens)"], ["birth-desc", "Naissance (plus récents)"]];
   function buildComposers(r) {
     ensureComposers();
-    r.popular = h("div", { class: "w-composers" });
+    if (!S.cSort) S.cSort = savedSort("composers", "popular");
     r.all = h("div", { class: "w-composers" });
     r.count = h("span", { class: "muted small" });
     r.root.append(h("div", { class: "w-scroll" },
-      h("h2", {}, "Compositeurs"),
-      h("h3", {}, "Les plus écoutés"),
-      r.popular,
-      h("div", { class: "w-section-head" }, h("h3", {}, "Tous les compositeurs"), r.count),
-      h("div", { class: "w-toolbar" }, h("input", { type: "search", placeholder: "Filtrer par nom…", value: S.cfText,
-        oninput: (e) => { S.cfText = e.target.value; patchComposers(r); } })),
-      h("div", { class: "muted small" }, "Les autres compositeurs (moins connus) se trouvent avec la barre de recherche."),
-      r.all));
+      h("h2", { class: "w-tabtitle" }, "Compositeurs"),
+      h("div", { class: "w-toolbar" },
+        h("input", { type: "search", placeholder: "Filtrer par nom…", "aria-label": "Filtrer par nom", value: S.cfText,
+          oninput: (e) => { S.cfText = e.target.value; patchComposers(r); } }),
+        h("span", { class: "select" }, h("select", { "aria-label": "Trier les compositeurs", onchange: (e) => { S.cSort = e.target.value; saveSort("composers", S.cSort); patchComposers(r); } },
+          COMPOSER_SORTS.map(([v, l]) => h("option", { value: v, selected: v === S.cSort }, l)))),
+        r.count),
+      r.all,
+      h("div", { class: "muted small" }, "Les autres compositeurs (moins connus) se trouvent avec la barre de recherche.")));
   }
   function patchComposers(r) {
-    if (r.popular.childElementCount !== (S.popular || []).length) r.popular.replaceChildren(...(S.popular || []).map(composerCard));
     if (!S.allComposers) { r.all.replaceChildren(h("div", { class: "muted" }, "Chargement…")); return; }
     const q = norm(S.cfText);
-    const list = S.allComposers.filter((c) => !q || norm(`${c.complete_name} ${c.name}`).includes(q))
-      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-    const key = `${q}|${list.length}`;
+    // Popularité : l'ordre de la liste « populaires » d'Open Opus, puis les autres par nom.
+    const rank = new Map((S.popular || []).map((c, i) => [String(c.id), i]));
+    const byName = (a, b) => (a.name || "").localeCompare(b.name || "");
+    const born = (c) => parseInt(c.birth, 10) || 0;
+    const cmp = {
+      popular: (a, b) => (rank.get(String(a.id)) ?? 1e9) - (rank.get(String(b.id)) ?? 1e9) || byName(a, b),
+      name: byName,
+      "birth-asc": (a, b) => (born(a) || 9999) - (born(b) || 9999) || byName(a, b),
+      "birth-desc": (a, b) => born(b) - born(a) || byName(a, b),
+    }[S.cSort] || byName;
+    const list = S.allComposers.filter((c) => !q || norm(`${c.complete_name} ${c.name}`).includes(q)).sort(cmp);
+    const key = `${q}|${list.length}|${S.cSort}|${rank.size}`;
     r.count.textContent = `${list.length} compositeur${list.length > 1 ? "s" : ""}`;
     if (r.all.dataset.key !== key) { r.all.dataset.key = key; r.all.replaceChildren(...list.map(composerCard)); }
   }
@@ -994,7 +1005,7 @@ window.__dzWorks = function createWorks(ctx) {
   function buildEpochs(r) {
     ensureComposers();
     r.list = h("div", { class: "w-works" });
-    r.root.append(h("div", { class: "w-scroll" }, h("h2", {}, "Époques"), r.list));
+    r.root.append(h("div", { class: "w-scroll" }, h("h2", { class: "w-tabtitle" }, "Époques"), r.list));
   }
   function patchEpochs(r) {
     const key = String(S.allComposers?.length || 0);
@@ -1013,7 +1024,7 @@ window.__dzWorks = function createWorks(ctx) {
   // Onglet « Labels » : les grands labels classiques (sous-labels regroupés).
   function buildLabels(r) {
     r.root.append(h("div", { class: "w-scroll" },
-      h("h2", {}, "Labels"),
+      h("h2", { class: "w-tabtitle" }, "Labels"),
       h("div", { class: "muted small" }, "Chaque label s'ouvre avec ses sous-labels réunis, que l'on peut ensuite filtrer. Les autres labels se trouvent avec la barre de recherche."),
       h("div", { class: "w-works" }, CLASSICAL_LABELS.map((l) => h("button", { class: "w-work", onclick: () => openLabelByName(l) },
         h("div", { class: "strong" }, l), h("span", { class: "tag" }, "Label"))))));
