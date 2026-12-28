@@ -4,7 +4,7 @@ Deux extensions Chrome indépendantes pour mieux explorer la musique classique s
 
 | Dossier | Extension | Ce qu'elle fait |
 |---|---|---|
-| [`extension-classique/`](extension-classique/) | **Deezer Classique** (🎼) | Moteur de recherche : compositeur → œuvre → tous les enregistrements disponibles, filtrables par interprète, orchestre, chef, label, tempo, live / studio, lieu, ingénieur du son |
+| [`extension-classique/`](extension-classique/) | **Deezer Classique** | Moteur de recherche : compositeur → œuvre → tous les enregistrements disponibles, filtrables par interprète, orchestre, chef, label, tempo, live / studio, lieu, ingénieur du son |
 | [`extension-labels/`](extension-labels/) | **Catalogues de labels** (🏷) | Catalogue complet d'un label et de ses sous-labels (MusicBrainz), mention légale cliquable sur les pages d'album |
 
 Elles fonctionnent ensemble ou séparément.

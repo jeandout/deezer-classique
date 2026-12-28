@@ -1,7 +1,7 @@
 # Deezer Classique (extension Chrome)
 
 Un moteur de recherche pour la musique classique, intégré au lecteur web de Deezer.
-Le bouton **🎼 Classique**, à droite de la page, ouvre un grand panneau (Échap pour le fermer).
+Le bouton **Classique**, à droite de la page, ouvre un grand panneau (Échap pour le fermer).
 
 ## Utilisation
 

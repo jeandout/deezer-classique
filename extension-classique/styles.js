@@ -19,6 +19,7 @@ window.__dzClassiqueCSS = `
   --warn: #e0894a;
   --warn-strong: #b4561b;
   --scrim: rgba(0, 0, 0, .65);             /* fond des pastilles sur une image */
+  --logo: color-mix(in srgb, #1763e8 78%, var(--fg)); /* bleu du logo, éclairci ou foncé selon le thème */
   /* Typographie */
   --fs-2xs: 10px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
   --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 26px;
@@ -57,6 +58,9 @@ window.__dzClassiqueCSS = `
 .head-title { flex: 1; font-weight: var(--fw-bold); font-size: var(--fs-2xl); letter-spacing: var(--tracking-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-home { all: unset; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-home:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: var(--r-sm); }
+.logo-word { display: block; height: 41px; width: auto; }
+.logo-word .logo-mark { fill: var(--logo); }
+.tab .logo-mark { display: block; width: 18px; height: 18px; }
 .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; background: none; border: 0; color: var(--fg);
   font-size: var(--fs-xl); cursor: pointer; border-radius: var(--r-round); }
 .icon-btn:hover { background: var(--bg2); }
