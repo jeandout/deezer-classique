@@ -339,7 +339,7 @@
     h("header", { class: "head" },
       h("div", { class: "head-title" },
         h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => works && works.reset() },
-          h("span", { class: "brand" }, "🎼 Classique"))),
+          window.__dzLogo())),
       settingsBtn),
     extHint,
     worksEl);

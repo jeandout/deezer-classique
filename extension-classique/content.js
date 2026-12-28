@@ -47,7 +47,7 @@
   root.adoptedStyleSheets = [sheet];
 
   const tab = h("button", { class: "tab", title: "Recherche classique : compositeurs, œuvres, interprètes", onclick: () => toggle(true) },
-    h("span", { class: "tab-icon" }, "🎼"), h("span", { class: "tab-text" }, "Classique"));
+    h("span", { class: "tab-icon" }, window.__dzLogo("mark")), h("span", { class: "tab-text" }, "Classique"));
   const tabs = h("div", { class: "tabs-float" }, tab);
   const panel = h("aside", { class: "panel", "aria-label": "Deezer Classique" });
   const worksEl = h("div", { class: "w-host" });
@@ -183,7 +183,7 @@
 
   function header() {
     return h("header", { class: "head" },
-      h("div", { class: "head-title" }, h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => getWorks().reset() }, "🎼 Deezer Classique")),
+      h("div", { class: "head-title" }, h("button", { type: "button", class: "brand-home", title: "Retour à l'accueil", onclick: () => getWorks().reset() }, window.__dzLogo())),
       h("button", { class: "icon-btn", title: "Fermer (Échap)", onclick: () => toggle(false) }, window.__dzIcon("x")));
   }
 
