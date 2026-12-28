@@ -1,0 +1,60 @@
+# Base des enregistrements : relit MusicBrainz chaque semaine et range un fichier
+# par label dans la publication « base-enregistrements ». pages.yml les met en ligne.
+# Lecture lente voulue : MusicBrainz n'accepte qu'un appel par seconde.
+name: Base des enregistrements
+
+on:
+  # Dimanche soir, avant la reconstruction du site du lundi.
+  schedule:
+    - cron: "23 18 * * 0"
+  workflow_dispatch:
+    inputs:
+      labels:
+        description: "Labels à relire (identifiants de scripts/labels.json, séparés par des espaces ; vide = tous)"
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - scripts/build-recordings.mjs
+      - scripts/labels.json
+      - .github/workflows/recordings.yml
+
+permissions:
+  contents: write
+
+# Jamais deux lectures à la fois : la limite vaut pour toute l'application.
+concurrency:
+  group: recordings
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  RELEASE: base-enregistrements
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reprendre les fichiers précédents
+        run: |
+          mkdir -p recordings
+          gh release view "$RELEASE" >/dev/null 2>&1 \
+            || gh release create "$RELEASE" --prerelease --title "Base des enregistrements" \
+                 --notes "Fichiers reconstruits chaque semaine à partir de MusicBrainz (données principales, CC0)."
+          gh release download "$RELEASE" -D recordings || echo "Pas encore de fichiers"
+      - name: Base des œuvres
+        run: |
+          curl -fsSL -o works-index.json https://classique.jeandoutrebente.fr/data/works-index.json \
+            || node scripts/build-index.mjs works-index.json
+      - name: Lire MusicBrainz
+        env:
+          MAX_MINUTES: "320"
+          LABELS: ${{ inputs.labels }}
+        run: node --max-old-space-size=6144 scripts/build-recordings.mjs works-index.json recordings $LABELS
+      - name: Ranger les fichiers
+        run: gh release upload "$RELEASE" recordings/*.json --clobber
