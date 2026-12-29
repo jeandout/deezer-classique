@@ -85,21 +85,22 @@ async function mb(path) {
 const INC = ["recordings", "isrcs", "artist-credits", "labels", "artist-rels", "place-rels",
   "work-rels", "recording-level-rels", "work-level-rels"].join("+");
 
-// Toutes les éditions d'un label MusicBrainz. Une page compte au plus 500 pistes :
+// Toutes les éditions d'un label (by = label) ou d'un artiste (by = artist, ou
+// track_artist pour les anthologies). Une page compte au plus 500 pistes :
 // on avance du nombre d'éditions vraiment reçues. Certaines pages échouent toujours
 // à 100 éditions et passent avec moins : on réduit, puis on revient peu à peu à 100.
 // Une édition illisible même seule est sautée, dans la limite de MAX_SKIPPED.
 const MAX_SKIPPED = 5;
-async function* releasesOf(mbid) {
+async function* releasesOf(by, mbid, prefix = "") {
   let offset = 0, total = 1, limit = 100, skipped = 0;
   while (offset < total) {
     if (Date.now() > DEADLINE) throw Object.assign(new Error("temps imparti écoulé, suite à la prochaine exécution"), { paused: true });
-    const page = PAGES && join(PAGES, `${mbid}-${String(offset).padStart(6, "0")}.json.gz`);
+    const page = PAGES && join(PAGES, `${prefix}${mbid}-${String(offset).padStart(6, "0")}.json.gz`);
     let d = page && existsSync(page) ? JSON.parse(gunzipSync(readFileSync(page))) : null;
     if (!d || Date.now() - (d.t || 0) > PAGES_MAX_AGE) {
       let r;
       try {
-        r = await mb(`/release?label=${mbid}&limit=${limit}&offset=${offset}&inc=${INC}`);
+        r = await mb(`/release?${by}=${mbid}&limit=${limit}&offset=${offset}&inc=${INC}`);
       } catch (e) {
         if (!e.tooBig || Date.now() > DEADLINE) throw e;
         if (limit > 1) limit = Math.floor(limit / 4) || 1;
@@ -263,62 +264,75 @@ const latinName = (a) => {
 const year = (s) => Number((s || "").slice(0, 4)) || 0;
 
 // --- Un label ------------------------------------------------------------------------
-async function buildLabel(id, { name, mb: ids }) {
-  const sub = [...new Set(Object.values(ids))];
+// labels.json : « mb » liste les labels MusicBrainz lus en entier. « via » sert aux
+// labels surtout pop (Epic, CBS…) : seules y sont lues les éditions des artistes cités.
+async function* editionsOf(id, { mb: ids, via }) {
+  for (const [mbid, subName] of Object.entries(ids)) {
+    for await (const r of releasesOf("label", mbid)) yield [r, subName];
+  }
+  for (const artist of Object.keys(via?.artists || {})) for (const by of ["artist", "track_artist"]) {
+    for await (const r of releasesOf(by, artist, `${id}-${by}-`)) {
+      const hit = (r["label-info"] || []).find((x) => via.mb[x.label?.id]);
+      if (hit) yield [r, via.mb[hit.label.id]];
+    }
+  }
+}
+
+async function buildLabel(id, group) {
+  const { name } = group;
+  const sub = [...new Set([...Object.values(group.mb), ...Object.values(group.via?.mb || {})])];
   const groups = [], byRecording = new Map(), seen = new Set();
   let releases = 0;
-  for (const [mbid, subName] of Object.entries(ids)) {
-    for await (const r of releasesOf(mbid)) {
-      if (seen.has(r.id)) continue; // édition commune à deux sous-labels
-      seen.add(r.id);
-      releases++;
-      const works = new Map();
-      for (const m of r.media || []) for (const t of m.tracks || []) {
-        const x = t.recording;
-        const w = x && workOf(x);
-        if (!w) continue;
-        if (!works.has(w.id)) works.set(w.id, { w, tracks: new Map() });
-        works.get(w.id).tracks.set(x.id, x);
-      }
-      for (const { w, tracks } of works.values()) {
-        const list = [...tracks.values()];
-        const people = new Map();
-        const addRels = (rels) => {
-          for (const y of rels || []) if (y.artist) for (const [type, label] of rolesOf(y)) {
-            const n = latinName(y.artist);
-            people.set(`${n}|${type}|${label}`, [n, type, label]);
-          }
-        };
-        for (const x of list) addRels(x.relations);
-        // Crédits de l'album entier, puis simple nom affiché, si la piste n'en a pas.
-        if (!people.size) addRels(r.relations);
-        if (!people.size) for (const a of list[0]["artist-credit"] || []) {
-          if (a.artist && !composerOf(a.artist)) people.set(a.name, [latinName(a.artist), "i", ""]);
+  for await (const [r, subName] of editionsOf(id, group)) {
+    if (seen.has(r.id)) continue; // édition commune à deux sous-labels
+    seen.add(r.id);
+    releases++;
+    const works = new Map();
+    for (const m of r.media || []) for (const t of m.tracks || []) {
+      const x = t.recording;
+      const w = x && workOf(x);
+      if (!w) continue;
+      if (!works.has(w.id)) works.set(w.id, { w, tracks: new Map() });
+      works.get(w.id).tracks.set(x.id, x);
+    }
+    for (const { w, tracks } of works.values()) {
+      const list = [...tracks.values()];
+      const people = new Map();
+      const addRels = (rels) => {
+        for (const y of rels || []) if (y.artist) for (const [type, label] of rolesOf(y)) {
+          const n = latinName(y.artist);
+          people.set(`${n}|${type}|${label}`, [n, type, label]);
         }
-        // « Violon » et « non précisé » pour la même personne : on garde le violon.
-        const named = new Set([...people.values()].filter((p) => p[1] !== "i").map((p) => p[0]));
-        const credits = [...people.values()].filter((p) => p[1] !== "i" || !named.has(p[0]));
-        const rels = list.flatMap((x) => x.relations || []);
-        const entry = {
-          w: w.id, n: list.length, credits,
-          year: year(rels.find((y) => y.begin && (y.place || y.type === "performance" || rolesOf(y).length))?.begin),
-          sec: Math.round(list.reduce((s, x) => s + (x.length || 0), 0) / 1000),
-          live: rels.some((y) => y.type === "performance" && (y.attributes || []).includes("live")) ? 1 : 0,
-          place: rels.find((y) => y.type === "recorded at" && y.place)?.place.name || "",
-          album: r.title, released: year(r.date), upc: (r.barcode || "").trim(),
-          isrc: list.find((x) => x.isrcs?.length)?.isrcs[0] || "", sub: sub.indexOf(subName),
-        };
-        // Même interprétation rééditée (au moins une piste commune) : une seule ligne,
-        // avec l'édition la plus complète, de préférence avec code-barres.
-        const keys = list.map((x) => `${w.id}|${x.id}`);
-        const known = keys.map((k) => byRecording.get(k)).find(Boolean);
-        const g = known || { best: entry, editions: 0 };
-        if (!known) groups.push(g);
-        g.editions++;
-        const better = entry.n - g.best.n || (entry.upc ? 1 : 0) - (g.best.upc ? 1 : 0);
-        if (better > 0) g.best = entry;
-        for (const k of keys) if (!byRecording.has(k)) byRecording.set(k, g);
+      };
+      for (const x of list) addRels(x.relations);
+      // Crédits de l'album entier, puis simple nom affiché, si la piste n'en a pas.
+      if (!people.size) addRels(r.relations);
+      if (!people.size) for (const a of list[0]["artist-credit"] || []) {
+        if (a.artist && !composerOf(a.artist)) people.set(a.name, [latinName(a.artist), "i", ""]);
       }
+      // « Violon » et « non précisé » pour la même personne : on garde le violon.
+      const named = new Set([...people.values()].filter((p) => p[1] !== "i").map((p) => p[0]));
+      const credits = [...people.values()].filter((p) => p[1] !== "i" || !named.has(p[0]));
+      const rels = list.flatMap((x) => x.relations || []);
+      const entry = {
+        w: w.id, n: list.length, credits,
+        year: year(rels.find((y) => y.begin && (y.place || y.type === "performance" || rolesOf(y).length))?.begin),
+        sec: Math.round(list.reduce((s, x) => s + (x.length || 0), 0) / 1000),
+        live: rels.some((y) => y.type === "performance" && (y.attributes || []).includes("live")) ? 1 : 0,
+        place: rels.find((y) => y.type === "recorded at" && y.place)?.place.name || "",
+        album: r.title, released: year(r.date), upc: (r.barcode || "").trim(),
+        isrc: list.find((x) => x.isrcs?.length)?.isrcs[0] || "", sub: sub.indexOf(subName),
+      };
+      // Même interprétation rééditée (au moins une piste commune) : une seule ligne,
+      // avec l'édition la plus complète, de préférence avec code-barres.
+      const keys = list.map((x) => `${w.id}|${x.id}`);
+      const known = keys.map((k) => byRecording.get(k)).find(Boolean);
+      const g = known || { best: entry, editions: 0 };
+      if (!known) groups.push(g);
+      g.editions++;
+      const better = entry.n - g.best.n || (entry.upc ? 1 : 0) - (g.best.upc ? 1 : 0);
+      if (better > 0) g.best = entry;
+      for (const k of keys) if (!byRecording.has(k)) byRecording.set(k, g);
     }
   }
   const table = () => {
@@ -363,7 +377,7 @@ for (const id of wanted) {
     writeFileSync(join(outDir, `${id}.json`), stringify(d));
     updated++;
     if (PAGES) for (const f of readdirSync(PAGES)) {
-      if (Object.keys(config[id].mb).some((m) => f.startsWith(m))) rmSync(join(PAGES, f));
+      if (f.startsWith(`${id}-`) || Object.keys(config[id].mb).some((m) => f.startsWith(m))) rmSync(join(PAGES, f));
     }
   } catch (e) {
     if (e.paused) paused++;
