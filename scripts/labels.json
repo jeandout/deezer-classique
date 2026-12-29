@@ -91,7 +91,98 @@
       "045b1f19-efd3-4675-88f8-d167e2677db9": "Decca Eclipse",
       "29cd90e9-6d7b-4012-819a-1161fd5015f3": "Ace of Diamonds",
       "d1013f66-e931-4083-94a0-4c30b6853167": "Argo",
-      "52a4c998-e5ec-4c18-8d4b-cdf6f483d6c3": "Argo"
+      "52a4c998-e5ec-4c18-8d4b-cdf6f483d6c3": "Argo",
+      "e406ef86-9f69-4ec4-ba5e-203b9e12f50b": "London"
+    },
+    "via": {
+      "artists": {
+        "f33b188e-b80f-4058-92ca-0e30c04ad2fa": "The Cleveland Orchestra"
+      },
+      "mb": {
+        "60a0dd34-2333-4679-9050-38c21f7bc616": "London"
+      }
+    }
+  },
+  "nimbus": {
+    "name": "Nimbus",
+    "mb": {
+      "e5e067f8-ec6a-408f-af76-0da7ce20808d": "Nimbus",
+      "46ae895c-1e65-488a-bb46-960b7a3b7933": "Nimbus Alliance"
+    }
+  },
+  "cleveland": {
+    "name": "The Cleveland Orchestra",
+    "mb": {
+      "d807f0cd-499e-470c-865f-ce84f6c8d6e4": "The Cleveland Orchestra",
+      "3d4f373e-b37f-4374-bb8d-4f63221b7c57": "Musical Arts Association"
+    }
+  },
+  "sony": {
+    "name": "Sony Classical",
+    "mb": {
+      "10920823-9ed8-45d9-adb3-69fc22475ab0": "Sony Classical",
+      "b3ef69bb-f621-4435-aef4-742194dd96fe": "CBS Masterworks",
+      "35496adf-3bcd-49da-aaf5-0210d6dd7e1b": "Columbia Masterworks",
+      "82a40431-7597-449b-9202-efb76386a6c4": "CBS Masterworks",
+      "d5db0141-44ea-4131-8478-26e8b690ee89": "Sony Classical",
+      "02562cd4-e4c1-4d5b-b0a6-73114d96d0c4": "Odyssey",
+      "4f24967e-71ce-47aa-9a14-ce6896afd97a": "Odyssey",
+      "0088c4d5-d998-4830-b0c4-1f8b7d14128a": "Odyssey"
+    },
+    "via": {
+      "artists": {
+        "f33b188e-b80f-4058-92ca-0e30c04ad2fa": "The Cleveland Orchestra"
+      },
+      "mb": {
+        "b8d33bec-92cc-40d9-bd92-4eb089b401a9": "CBS",
+        "8f638ddb-131a-4cc3-b3d4-7ebdac201b55": "Epic",
+        "08f37a61-1c54-4257-b31d-810fa2ac5cd5": "CBS",
+        "9e6b4d7f-4958-4db7-8504-d89e315836af": "Sony Music",
+        "45ffe1d8-92da-4750-9a4a-f42861f46e2c": "Legacy",
+        "011d1192-6f65-45bd-85c4-0400dd45693e": "Columbia",
+        "3e2cbe4c-71a8-42f3-ab06-8a9d4abf67b5": "CBS",
+        "f9ada3ae-3081-44df-8581-ca27a3462b68": "Sony BMG"
+      }
+    }
+  },
+  "telarc": {
+    "name": "Telarc",
+    "mb": {
+      "b269a37a-2625-4580-881b-03c391556e61": "Telarc",
+      "91adb2af-1f8d-4bf5-b86b-a0fbfde5020b": "Telarc"
+    }
+  },
+  "warner": {
+    "name": "Warner Classics",
+    "mb": {
+      "6eadf0d6-336c-4f25-a1eb-ab0cd98f6906": "Warner Classics",
+      "f3b662ac-d029-4c87-a9bd-2f2f65b21e4f": "EMI Classics",
+      "21f7bdb6-6930-4ae4-b5f9-773465bddad9": "EMI Eminence"
+    },
+    "via": {
+      "artists": {
+        "f33b188e-b80f-4058-92ca-0e30c04ad2fa": "The Cleveland Orchestra"
+      },
+      "mb": {
+        "c029628b-6633-439e-bcee-ed02e8a338f7": "EMI",
+        "7d0162a9-2636-46f2-b0e8-a9336075eee2": "His Master's Voice",
+        "d65671f6-53c0-4bbb-9415-ae07c8963254": "Angel",
+        "ad6f8706-c95e-443b-8579-8e3ecd27126c": "Columbia (EMI)"
+      }
+    }
+  },
+  "teldec": {
+    "name": "Teldec",
+    "mb": {
+      "452068a5-f686-44c9-9978-af10c0979f67": "Teldec",
+      "281fc110-18d2-4469-83cb-623617812aed": "Teldec"
+    }
+  },
+  "philips": {
+    "name": "Philips",
+    "mb": {
+      "21636b95-8e0e-4b80-9a46-e9987281b995": "Philips Classics",
+      "6d38d6d2-bea8-46cf-b48e-a6195fd85f12": "Philips"
     }
   }
 }
