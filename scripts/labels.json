@@ -184,5 +184,31 @@
       "21636b95-8e0e-4b80-9a46-e9987281b995": "Philips Classics",
       "6d38d6d2-bea8-46cf-b48e-a6195fd85f12": "Philips"
     }
+  },
+  "rca": {
+    "name": "RCA Red Seal",
+    "mb": {
+      "28ad74dd-19f4-449c-bf9c-266918cefd6a": "RCA Red Seal",
+      "27bfa40b-34d2-4c27-b140-05cf7cbdecf5": "RCA Victor Red Seal"
+    }
+  },
+  "erato": {
+    "name": "Erato",
+    "mb": {
+      "ed65f6e2-5454-45a7-8607-e1106d209734": "Erato"
+    }
+  },
+  "pentatone": {
+    "name": "Pentatone",
+    "mb": {
+      "831d34f8-6db6-48e0-ae6d-9e885cbceaa4": "Pentatone",
+      "76908a0c-19a9-4ab1-a5ce-63b3a46d7c18": "Pentatone"
+    }
+  },
+  "ondine": {
+    "name": "Ondine",
+    "mb": {
+      "01132745-2ec0-43a2-9c62-afba1027e798": "Ondine"
+    }
   }
 }
